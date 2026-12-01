@@ -72,5 +72,53 @@ class FontsTest(unittest.TestCase):
         self.assertEqual(voicesubs.fonts_from([], "m.ttf"), ["m.ttf:12"])
 
 
+class RightToLeftTest(unittest.TestCase):
+    """An Arabic subtitle is drawn joined and right to left, as the screen's translation is."""
+
+    def test_arabic_is_drawn_in_display_order(self):
+        from PIL import Image, ImageDraw
+        from palimpsest.draw import scripts
+        from palimpsest.voice import subtitles
+        from palimpsest.languages import FONTS
+        font = subtitles.fonts([(str(FONTS / "NotoSansArabic-Regular.ttf"), 14)])[0]
+        text = "مرحبا بالعالم"
+        rgba, boxes = subtitles.subtitle(320, 240, text, font)
+        shown = rgba[..., 3] > 0
+        self.assertTrue(shown.any())
+        # the same line drawn as the writer shows it (joined, reversed): the same white pixels
+        img = Image.new("RGBA", (320, 240), (0, 0, 0, 0))
+        line = scripts.display(text)
+        x0, y0, x1, y1 = boxes[0]
+        x = (320 - font.getlength(line)) / 2
+        ImageDraw.Draw(img).text((x, y0 + subtitles.PAD), line, font=font, fill=(255, 255, 255, 255))
+        white = np.asarray(img)[..., 3] == 255  # the letters' solid pixels
+        drawn = (rgba[..., 0] == 255) & (rgba[..., 1] == 255)
+        self.assertGreater((white & drawn).sum() / max(1, white.sum()), 0.9)
+        self.assertNotEqual(line, text)
+
+
+class SeedLanguagesTest(unittest.TestCase):
+    """A line the seed knows in one language, heard again while playing in another, keeps this
+    one's translation too: next time it comes from the seed in both."""
+
+    def test_a_known_line_learns_the_new_language(self):
+        import threading
+        from types import SimpleNamespace
+        from palimpsest.voice import live, voiceseed
+        lv = object.__new__(live.Live)
+        lv.args = SimpleNamespace(target="es", learn=True)
+        lv.seed = {"lines": [{"id": 0, "duration": 2.0, "japanese": "しょうがない子ねぇ",
+                              "translations": {"fr": "Quel enfant impossible…"}, "prints": []}]}
+        lv.lock, lv.seed_path = threading.Lock(), "seed.json"
+        lv.kept_base, lv.kept = 0, np.random.default_rng(0).standard_normal(8 * voiceseed.RATE).astype(np.float32)
+        notes = []
+        lv.note, lv.save_seed = (lambda **kw: notes.append(kw)), (lambda: None)
+        lv.learn({"start": 3.0, "end": 5.0, "japanese": "しょうがない子ねぇ", "text": "しょうがない子ねぇ",
+                  "translation": "¡Qué niño imposible…!"})
+        self.assertEqual(notes[-1]["event"], "learnt_again")
+        self.assertEqual(lv.seed["lines"][0]["translations"],
+                         {"fr": "Quel enfant impossible…", "es": "¡Qué niño imposible…!"})
+
+
 if __name__ == "__main__":
     unittest.main()

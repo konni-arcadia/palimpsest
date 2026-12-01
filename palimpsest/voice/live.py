@@ -325,6 +325,9 @@ class Live:
             with self.lock:
                 known["prints"] = (known.get("prints", []) + [new])[-MOST_PRINTS:]
                 known["seen"] = known.get("seen", 1) + 1
+                # known in another language only: this one's translation kept too, or the line
+                # would never come from the seed in it
+                known.setdefault("translations", {}).setdefault(self.args.target, line["translation"])
                 self.save_seed()
             return self.note(event="learnt_again", id=known["id"])
         entry = {"id": len(self.seed["lines"]), "duration": round(line["end"] - line["start"], 2),

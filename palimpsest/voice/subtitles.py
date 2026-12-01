@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-from palimpsest.draw import textlayout  # noqa: E402
+from palimpsest.draw import scripts, textlayout  # noqa: E402
 
 MARGIN = 6      # pixels from the screen's sides and bottom
 PAD = 3         # pixels of glass around the text
@@ -77,6 +77,7 @@ def subtitle(width, height, text, font, speaker=None, avoid=()):
     draw = ImageDraw.Draw(img)
     draw.rectangle((MARGIN, y0, width - MARGIN - 1, y1 - 1), fill=(8, 10, 24, 150))
     for i, line in enumerate(lines):
+        line = scripts.display(line)  # Arabic letters joined, a right-to-left line in display order
         x = (width - f.getlength(line)) / 2
         y = y0 + PAD + i * step
         for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):

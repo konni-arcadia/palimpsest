@@ -10,6 +10,8 @@ A palimpsest is a manuscript whose text was scraped off and written over. Palimp
 a game screen, with the context of your whole play session: the characters' names, who speaks to
 whom, what was said on the screens before.
 
+**[Watch the demo (1 min 35)](https://youtu.be/KXlJoQmC850)**: four games, six languages at once, under a CRT shader.
+
 > **Status: pre-release.** Used daily by its author, tested on few setups: expect rough edges in
 > the installation, and please report what breaks.
 
