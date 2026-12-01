@@ -37,13 +37,18 @@ jobs:
           path: dist/*.zip
 
   publish:
+    # GitHub's macOS runners are sometimes not found for a long while: the release is made with
+    # the zips that were built, and a missing one is added by hand later (gh release upload).
     needs: build
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
+      - name: Any zip at all
+        run: ls dist/*.zip
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
