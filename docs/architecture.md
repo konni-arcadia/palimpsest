@@ -65,8 +65,8 @@ that is still the hardest.
 
 ## Where the time goes
 
-A new screen: about 0.3 s for finding and reading, milliseconds for erasing and writing, and 2.5
-to 3 s for the Claude call. A screen from the memory shows at once. The target is under a second
+A new screen: about 0.3 s for finding and reading, milliseconds for erasing and writing, and 2 to
+4 s for the Claude call, depending on the route (API, fast mode, subscription). A screen from the memory shows at once. The target is under a second
 in all, which needs exact local reading (stages 4 and 5) and a faster or streamed stage 6.
 
 ## In the code

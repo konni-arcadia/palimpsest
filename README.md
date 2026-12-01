@@ -121,7 +121,8 @@ page explains how to set one up:
 ## Known limitations
 
 - Japanese only, as the source language.
-- About 3 s per new screen through the API; screens from the memory show at once.
+- A new screen takes a few seconds, depending on how you reach the model (about 2 to 4 s through
+  the API or a subscription); screens from the memory show at once.
 - Software-rendered cores only. A core drawing with the GPU (OpenGL or Vulkan; often an option
   in the core's settings) still runs inside the wrapper, but its picture is passed on untouched:
   nothing is translated. Pick its software renderer where it has one.
