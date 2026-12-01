@@ -5,9 +5,12 @@ found, then the server with the usual fonts, on this machine only, and its setti
 
     python -m palimpsest.start [--no-browser] [server options...]
 
-Any server option given after it replaces the default of the same name.
+Any server option given after it replaces the default of the same name. A first start writes
+the settings file with the player's defaults (automatic mode, the morph into the translation); the
+settings page changes them from then on.
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -22,6 +25,19 @@ DEFAULTS = ["--in-frame", "--port", PORT, "--memory", "data/memory",
             "--font", F + "PressStart2P-Regular.ttf",
             "--ladder", F + "PressStart2P-Regular.ttf:8", F + "ark-pixel-10px-proportional-latin.ttf:10",
             F + "ark-pixel-12px-proportional-latin.ttf:12", F + "Micro5-Regular.ttf:10"]
+# What a player has on at first, written to the settings file when there is none yet: saved
+# settings, not command-line options, so that the settings page can turn them off for good.
+FIRST_SETTINGS = {"auto": True, "morph": True}
+
+
+def first_settings(args):
+    """The settings file written with FIRST_SETTINGS when it does not exist yet (the file
+    --settings names, data/settings.json by default)."""
+    path = Path(args[args.index("--settings") + 1]) if "--settings" in args[:-1] else Path("data/settings.json")
+    if path.exists():
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(FIRST_SETTINGS, indent=1) + "\n", encoding="utf-8")
 
 
 def info_file():
@@ -42,6 +58,7 @@ def main():
     browser = "--no-browser" not in args
     args = [a for a in args if a != "--no-browser"]
     info_file()
+    first_settings(args)
     port = args[args.index("--port") + 1] if "--port" in args[:-1] else PORT
     if browser:
         url = f"http://127.0.0.1:{port}/settings"

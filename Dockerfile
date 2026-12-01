@@ -19,9 +19,10 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+# The locked versions, every one the server needs (uv export of uv.lock): the public copy has no
+# requirements.txt
 COPY docker/constraints.txt docker/constraints.txt
-COPY requirements.txt requirements.txt
-RUN pip install --no-cache-dir -c docker/constraints.txt -r requirements.txt
+RUN pip install --no-cache-dir -r docker/constraints.txt
 
 COPY fonts fonts
 COPY palimpsest palimpsest

@@ -35,7 +35,7 @@ jobs:
         run: python .github/make_release.py --system ${{ matrix.system }} --version ${{ github.ref_name }}
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.system }}
+          name: zip-${{ matrix.system }}
           path: dist/*.zip
 
   image:
@@ -60,6 +60,8 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
       - uses: docker/build-push-action@v6
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false   # no build record among the run's artifacts
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -77,6 +79,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: dist
+          pattern: zip-*
           merge-multiple: true
       - name: Any zip at all
         run: ls dist/*.zip

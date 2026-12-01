@@ -4,6 +4,9 @@
 # defaults, then whatever the container is given after the image's name.
 set -e
 mkdir -p /run/palimpsest /app/data/memory /app/data/hf
+# A first start: the player's defaults (automatic mode, the morph into the translation) as saved
+# settings, which the settings page can change (palimpsest/start.py, FIRST_SETTINGS)
+[ -e /app/data/settings.json ] || printf '{\n "auto": true,\n "morph": true\n}\n' > /app/data/settings.json
 cd /app
 F=fonts
 hosts=""

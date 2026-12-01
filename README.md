@@ -73,7 +73,8 @@ inside by itself.
 
 - **F12** (or **R3** on a gamepad): tap to translate the screen, tap again to take the
   translation away; hold to see the original; double tap to switch the automatic mode on or off
-  (every new text translated as it appears).
+  (every new text translated as it appears). Automatic mode is on at first, and the original
+  text morphs into its translation; both can be turned off on the settings page.
 - The scroll in a corner of the game says what Palimpsest is doing: writing, done, or an error
   in a word.
 - The journal (`http://127.0.0.1:4406/journal`) shows every screen: what was read, what was
