@@ -1,0 +1,75 @@
+# The Python environment of the prototype's server, its replays and the benches, the same on
+# every machine: `uv sync --locked` installs exactly what uv.lock names. The pins are the versions the
+# benches' results were measured with; change one on purpose, then `uv lock`, and expect every
+# machine to install again at its next run.
+[project]
+name = "palimpsest"
+version = "0"
+description = "In-place translation of video game screens"
+requires-python = "==3.12.*"
+dependencies = [
+    "numpy==2.5.4",
+    "pillow==13.0.0",
+    "onnxruntime==1.31.1",
+    "opencv-python-headless==5.0.0.93",
+    "meikiocr==0.3.5",
+    "rapidocr==3.10.0",
+    "anthropic==2.3.0",
+    # Shaping Indic, Khmer, Myanmar and Tibetan text in a destination language
+    "uharfbuzz==0.57.0",
+    "freetype-py==2.5.1",
+    # Apple Vision's reader and the screen grab: a Mac only, no other machine can have them
+    "pyobjc-framework-Vision==12.2.2; sys_platform == 'darwin'",
+    "pyobjc-framework-Quartz==12.2.2; sys_platform == 'darwin'",
+]
+
+[tool.uv]
+# Not a package to build and install: only its dependencies.
+package = false
+# The machines the lock must resolve for: the Mac, the Linux and the Windows bench hosts.
+environments = [
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+]
+# What the direct dependencies bring with them, held at the versions the Mac's environment had
+# when the lock was made (2026-11-20), so that the lock is that environment and not a newer one.
+constraint-dependencies = [
+    "annotated-types==0.8.0",
+    "anyio==4.15.1",
+    "certifi==2026.10.23",
+    "charset-normalizer==3.5.2",
+    "click==8.5.0",
+    "colorlog==6.12.0",
+    "docstring-parser==0.18.0",
+    "filelock==4.2.4",
+    "flatbuffers==25.12.19",
+    "fsspec==2026.9.0",
+    "h11==0.16.0",
+    "hf-xet==1.7.1",
+    "httpcore2==2.16.0",
+    "httpx2==2.16.0",
+    "huggingface-hub==2.3.0",
+    "idna==3.20",
+    "jiter==0.18.0",
+    "omegaconf==2.4.0",
+    "opentelemetry-api==1.45.1",
+    "packaging==26.3",
+    "protobuf==7.36.2",
+    "pyclipper==1.4.0",
+    "pydantic-core==2.50.1",
+    "pydantic==2.14.1",
+    "pyobjc-core==12.2.2",
+    "pyobjc-framework-cocoa==12.2.2",
+    "pyobjc-framework-coreml==12.2.2",
+    "pyyaml==6.0.3",
+    "requests==2.34.2",
+    "shapely==2.2.0",
+    "six==1.17.0",
+    "sniffio==1.3.1",
+    "tqdm==4.70.1",
+    "truststore==0.10.5",
+    "typing-extensions==4.16.0",
+    "typing-inspection==0.4.4",
+    "urllib3==2.8.0",
+]

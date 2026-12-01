@@ -1,0 +1,33 @@
+# The Palimpsest server in a container:
+#
+#   docker compose up -d --build
+#   docker compose logs server | grep Token      # the token the core needs, the first time
+#
+# The port is published on this machine only. To reach it from another machine, set
+# PALIMPSEST_BIND=0.0.0.0 (and PALIMPSEST_ALLOW to the networks that may call, below) in .env or
+# the shell; the token is then asked of every call.
+services:
+  server:
+    build: .
+    image: palimpsest-server
+    restart: unless-stopped
+    ports:
+      - "${PALIMPSEST_BIND:-127.0.0.1}:${PALIMPSEST_PORT:-4406}:${PALIMPSEST_PORT:-4406}"
+    environment:
+      # Who may call: local (the machine alone: not from a container's published port), lan (this
+      # machine and the private networks, the default here), any, or a list such as 192.168.1.0/24
+      PALIMPSEST_ALLOW: ${PALIMPSEST_ALLOW:-lan}
+      # The token the cores must send; without one it is made at the first start and kept in the volume
+      PALIMPSEST_TOKEN: ${PALIMPSEST_TOKEN:-}
+      # The models' services, reached by URL when wanted (optional, outside the container)
+      PALIMPSEST_LOCAL_URL: ${PALIMPSEST_LOCAL_URL:-}
+      PALIMPSEST_SPEECH_URL: ${PALIMPSEST_SPEECH_URL:-}
+      PALIMPSEST_VOICE_URL: ${PALIMPSEST_VOICE_URL:-}
+      PALIMPSEST_PORT: ${PALIMPSEST_PORT:-4406}
+      # Names (with spaces between) the pages may be reached at besides localhost, to change the
+      # settings from a browser on another machine
+      PALIMPSEST_ALLOW_HOSTS: ${PALIMPSEST_ALLOW_HOSTS:-}
+    volumes:
+      - palimpsest-data:/app/data
+volumes:
+  palimpsest-data:

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# The voice service's libraries, as measured on a Windows machine with an RTX 2080 Ti (CUDA 12.6).
+# torch and torchaudio come from PyTorch's own index for your CUDA version:
+#   pip install torch==2.7.1 torchaudio==2.7.1 --index-url https://download.pytorch.org/whl/cu126
+numpy==2.5.5
+soundfile==0.14.0
+transformers==4.57.6
+accelerate==1.16.0
+silero-vad==6.2.3
+# only for --separate (the voice taken out of the music first)
+# demucs==4.1.0

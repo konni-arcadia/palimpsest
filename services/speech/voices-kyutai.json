@@ -1,0 +1,150 @@
+{
+ "cml-tts/fr/10087_11650_000028-0002_enhanced.wav": {
+  "f0": 240,
+  "gender": "female"
+ },
+ "cml-tts/fr/10177_10625_000134-0003_enhanced.wav": {
+  "f0": 197,
+  "gender": "female"
+ },
+ "cml-tts/fr/10179_11051_000005-0001_enhanced.wav": {
+  "f0": 246,
+  "gender": "female"
+ },
+ "cml-tts/fr/12080_11650_000047-0001_enhanced.wav": {
+  "f0": 233,
+  "gender": "female"
+ },
+ "cml-tts/fr/12205_11650_000004-0002_enhanced.wav": {
+  "f0": 171,
+  "gender": "female"
+ },
+ "cml-tts/fr/12977_10625_000037-0001_enhanced.wav": {
+  "f0": 240,
+  "gender": "female"
+ },
+ "cml-tts/fr/1406_1028_000009-0003_enhanced.wav": {
+  "f0": 96,
+  "gender": "male"
+ },
+ "cml-tts/fr/1591_1028_000108-0004_enhanced.wav": {
+  "f0": 226,
+  "gender": "female"
+ },
+ "cml-tts/fr/1770_1028_000036-0002_enhanced.wav": {
+  "f0": 117,
+  "gender": "male"
+ },
+ "cml-tts/fr/2114_1656_000053-0001_enhanced.wav": {
+  "f0": 135,
+  "gender": "male"
+ },
+ "cml-tts/fr/2154_2576_000020-0003_enhanced.wav": {
+  "f0": 194,
+  "gender": "female"
+ },
+ "cml-tts/fr/2216_1745_000007-0001_enhanced.wav": {
+  "f0": 109,
+  "gender": "male"
+ },
+ "cml-tts/fr/2223_1745_000009-0002_enhanced.wav": {
+  "f0": 118,
+  "gender": "male"
+ },
+ "cml-tts/fr/2465_1943_000152-0002_enhanced.wav": {
+  "f0": 202,
+  "gender": "female"
+ },
+ "cml-tts/fr/296_1028_000022-0001_enhanced.wav": {
+  "f0": 133,
+  "gender": "male"
+ },
+ "cml-tts/fr/3267_1902_000075-0001_enhanced.wav": {
+  "f0": 242,
+  "gender": "female"
+ },
+ "cml-tts/fr/4193_3103_000004-0001_enhanced.wav": {
+  "f0": 76,
+  "gender": "male"
+ },
+ "cml-tts/fr/4482_3103_000063-0001_enhanced.wav": {
+  "f0": 111,
+  "gender": "male"
+ },
+ "cml-tts/fr/4724_3731_000031-0001_enhanced.wav": {
+  "f0": 122,
+  "gender": "male"
+ },
+ "cml-tts/fr/4937_3731_000004-0001_enhanced.wav": {
+  "f0": 117,
+  "gender": "male"
+ },
+ "cml-tts/fr/5207_3078_000031-0002_enhanced.wav": {
+  "f0": 196,
+  "gender": "female"
+ },
+ "cml-tts/fr/5476_3103_000072-0001_enhanced.wav": {
+  "f0": 190,
+  "gender": "female"
+ },
+ "cml-tts/fr/577_394_000070-0001_enhanced.wav": {
+  "f0": 224,
+  "gender": "female"
+ },
+ "cml-tts/fr/5790_4893_000052-0001_enhanced.wav": {
+  "f0": 122,
+  "gender": "male"
+ },
+ "cml-tts/fr/579_2548_000015-0001_enhanced.wav": {
+  "f0": 195,
+  "gender": "female"
+ },
+ "cml-tts/fr/5830_4703_000037-0001_enhanced.wav": {
+  "f0": 212,
+  "gender": "female"
+ },
+ "cml-tts/fr/6318_7016_000027-0002_enhanced.wav": {
+  "f0": 178,
+  "gender": "female"
+ },
+ "cml-tts/fr/7142_2432_000124-0003_enhanced.wav": {
+  "f0": 145,
+  "gender": "male"
+ },
+ "cml-tts/fr/7400_2928_000100-0001_enhanced.wav": {
+  "f0": 200,
+  "gender": "female"
+ },
+ "cml-tts/fr/7591_6742_000149-0002_enhanced.wav": {
+  "f0": 199,
+  "gender": "female"
+ },
+ "cml-tts/fr/7601_7727_000062-0001_enhanced.wav": {
+  "f0": 93,
+  "gender": "male"
+ },
+ "cml-tts/fr/7762_8734_000048-0002_enhanced.wav": {
+  "f0": 195,
+  "gender": "female"
+ },
+ "cml-tts/fr/8128_7016_000047-0002_enhanced.wav": {
+  "f0": 139,
+  "gender": "male"
+ },
+ "cml-tts/fr/928_486_000075-0001_enhanced.wav": {
+  "f0": 113,
+  "gender": "male"
+ },
+ "cml-tts/fr/9834_9697_000150-0003_enhanced.wav": {
+  "f0": 88,
+  "gender": "male"
+ },
+ "unmute-prod-website/developpeuse-3.wav": {
+  "f0": 238,
+  "gender": "female"
+ },
+ "unmute-prod-website/fabieng-enhanced-v2.wav": {
+  "f0": 148,
+  "gender": "male"
+ }
+}

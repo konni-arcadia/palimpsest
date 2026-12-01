@@ -1,0 +1,18 @@
+# Your settings and keys
+.env
+.env.*
+!.env.example
+
+# What the server keeps: memory per game, journal, logs, token
+data/
+
+# Python environment
+.venv/
+__pycache__/
+
+# Built wrapper cores
+core/*.dylib
+core/*.so
+core/*.dll
+
+.DS_Store

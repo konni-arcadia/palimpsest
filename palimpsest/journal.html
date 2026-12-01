@@ -1,0 +1,187 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palimpsest journal</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js"></script>
+<style>
+  main { max-width: 1400px; }
+  .lead { margin: 0 0 12px; }
+  img.px { image-rendering: pixelated; display: block; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; color: inherit; text-decoration: none; }
+  .card img { width: 100%; aspect-ratio: 8 / 7; object-fit: contain; background: #000; }
+  .card .meta { padding: 8px 10px; }
+  .id { font: 600 15px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .muted { color: var(--muted); }
+  .badge { display: inline-block; padding: 0 6px; border-radius: 4px; color: #fff; font-size: 12px; font-weight: 600; }
+  .b-memory { background: var(--memory); } .b-local { background: var(--local); } .b-api { background: var(--api); } .b-offline, .b-cached, .b-none { background: var(--offline); }
+  .b-mixed { background: var(--mixed); } .b-dropped { background: var(--dropped); } .b-unread { background: var(--unread); }
+  .big { font: 700 44px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 1px; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 16px; }
+  .pane h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+  .frame { position: relative; }
+  .frame svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .frame svg rect { fill: none; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .frame svg rect.hl { stroke-width: 4 !important; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  td.mono, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  tr.hl { background: color-mix(in srgb, var(--api) 12%, transparent); }
+  .legend span { margin-right: 12px; white-space: nowrap; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border: 2px solid; margin-right: 4px; vertical-align: -1px; }
+  pre { word-break: break-word; }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="bar"><a href="/journal" style="color:inherit;text-decoration:none;font-weight:600">Journal</a><span id="tools"></span></div>
+<div class="expert-note" id="note">The journal is an expert page: every screen translated, with what was read, how and at what cost.
+  <button onclick="App.setExpert(true)">Turn expert mode on</button></div>
+<main id="main">Loading…</main>
+<script>
+const COLOURS = {memory: "var(--memory)", local: "var(--local)", api: "var(--api)", offline: "var(--offline)", dropped: "var(--dropped)", unread: "var(--unread)"};
+const main = document.getElementById("main"), tools = document.getElementById("tools");
+const badge = s => `<span class="badge b-${esc(s)}">${esc(s)}</span>`;
+const id = location.pathname.split("/")[2];
+
+async function list() {
+  const all = await (await fetch("/journal/index.json")).json();
+  const games = [...new Set(all.map(r => r.game))].sort();
+  let game = "";
+  try { game = new URLSearchParams(location.search).get("game") || localStorage.getItem("journal-game") || ""; } catch (e) {}
+  if (!games.includes(game)) game = "";
+  tools.innerHTML = `<select id="game"><option value="">All games (${all.length})</option>` +
+    games.map(g => `<option ${g === game ? "selected" : ""}>${esc(g)}</option>`).join("") + `</select>`;
+  const draw = () => {
+    const shown = all.filter(r => !game || r.game === game);
+    main.innerHTML = shown.length ? `<div class="grid">` + shown.map(r => `
+      <a class="card" href="/journal/${r.id}">
+        <img class="px" loading="lazy" src="/journal/${r.id}/frame.png" alt="" onerror="this.style.display='none'">
+        <div class="meta">
+          <div class="id">${r.id}</div>
+          <div class="muted">${esc(r.game)} · ${esc(r.mode)} · ${esc(r.time.slice(11))}</div>
+          <div>${badge(r.source)} <span class="muted">${r.blocks} block${r.blocks === 1 ? "" : "s"}</span></div>
+          ${r.errors.length ? `<div class="err">${esc(r.errors.join("; "))}</div>` : ""}
+        </div>
+      </a>`).join("") + `</div>` : `<p class="muted">No screens yet.</p>`;
+  };
+  document.getElementById("game").onchange = e => {
+    game = e.target.value;
+    try { localStorage.setItem("journal-game", game); } catch (e) {}
+    draw();
+  };
+  draw();
+}
+
+function kind(b) {
+  return b.dropped ? "dropped" : b.source;
+}
+
+async function screen() {
+  const res = await fetch(`/journal/${id}/record.json`);
+  if (!res.ok) { main.innerHTML = `<p class="err">No record ${esc(id)}.</p>`; return; }
+  const r = await res.json();
+  const all = await (await fetch("/journal/index.json")).json();
+  const at = all.findIndex(x => x.id === r.id);
+  const newer = all[at - 1], older = all[at + 1];
+  tools.innerHTML = (newer ? `<a href="/journal/${newer.id}">← newer</a> ` : "") + (older ? ` <a href="/journal/${older.id}">older →</a>` : "");
+  document.onkeydown = e => {
+    if (e.key === "ArrowLeft" && newer) location = `/journal/${newer.id}`;
+    if (e.key === "ArrowRight" && older) location = `/journal/${older.id}`;
+  };
+  if (!r.size) {  // a call that is not a screen (journal.note): the search for a game's names
+    main.innerHTML = `<div class="row" style="align-items:center;margin-bottom:12px"><div class="big" id="bigid">${esc(r.id)}</div>
+      <div><span class="muted">${esc(r.label)} · ${esc(r.kind || "call")} · ${esc(r.time.replace("T", " "))}${r.cost != null ? ` · $${r.cost}` : ""}</span>
+      ${(r.errors || []).map(e => `<div class="err">${esc(e)}</div>`).join("")}</div></div>
+      <div class="pane"><pre style="white-space:pre-wrap">${esc(JSON.stringify(r, null, 1))}</pre></div>`;
+    return;
+  }
+  const [h, w] = r.size, k = 2;
+  const blocks = r.blocks || [], lines = r.lines || [];
+  const inBlock = new Set(blocks.flatMap(b => b.lines));
+  // Boxes: blocks by where their text came from, then what was found and not read.
+  const rects = blocks.map(b => ({box: b.box, k: kind(b), tip: `block ${b.block}: ${kind(b)}`, block: b.block}))
+    .concat(lines.filter(l => l.read === false).map(l => ({box: [l.box[0], l.box[1], l.box[0] + l.box[2], l.box[1] + l.box[3]],
+      k: "unread", tip: `line ${l.index} (${l.by}): nothing read`})))
+    .concat((r.classic || []).filter(c => !c.covered && !c.lines).map(c => ({box: c.box, k: "unread", tip: "classic finder: nothing read"})));
+  const svg = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">` + rects.map(x =>
+    `<rect data-block="${x.block ?? ""}" x="${x.box[0] + .5}" y="${x.box[1] + .5}" width="${x.box[2] - x.box[0] - 1}" height="${x.box[3] - x.box[1] - 1}"
+      style="stroke:${COLOURS[x.k] || COLOURS.offline};stroke-width:2${x.k === "unread" ? ";stroke-dasharray:4 3" : ""}"><title>${esc(x.tip)}</title></rect>`).join("") + `</svg>`;
+  const s = r.stats || {};
+  const times = ["ocr", "erase", "translate", "write"].filter(t => t in s);
+  const api = ["model", "effort", "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "stop", "added", "shortened", "recheck_seconds", "shorten_seconds", "tier", "local_seconds", "local_first", "local_tokens", "local_retry_seconds", "audit", "fit"].filter(t => t in s);
+  const earlier = Array.from({length: r.earlier || 0}, (_, i) => `<div><img class="px" style="width:${w * 1.5}px" src="/journal/${r.id}/earlier-${i + 1}.png" alt=""><div class="muted">${i + 1} back</div></div>`).join("");
+  main.innerHTML = `
+    <div class="row" style="align-items:center;margin-bottom:12px">
+      <div class="big" id="bigid">${esc(r.id)}</div>
+      <button id="copy">Copy ID</button>
+      <div>${badge(r.cached ? "cached" : sourceOf(r))}
+        <span class="muted">${esc(r.label)} · core ${esc(r.core)} · ${esc(r.mode)}${r.in_frame ? " in frame" : ""} · ${w}×${h} · ${esc(r.time.replace("T", " "))}</span><br>
+        <span class="muted">earlier frames: ${r.earlier}${r.earlier_looked ? "" : " (not looked for)"}${r.cost != null ? ` · $${r.cost}` : ""}${r.cancelled ? " · cancelled by the player" : ""}${r.same_as ? ` · same frame as <a href="/journal/${r.same_as}">${r.same_as}</a>` : ""}</span>
+        ${(r.errors || []).map(e => `<div class="err">${esc(e)}</div>`).join("")}
+      </div>
+    </div>
+    <div class="pane legend">
+      <span><i style="border-color:var(--memory)"></i>memory</span><span><i style="border-color:var(--local)"></i>local</span><span><i style="border-color:var(--api)"></i>API</span>
+      <span><i style="border-color:var(--offline)"></i>offline</span><span><i style="border-color:var(--dropped)"></i>read but dropped</span>
+      <span><i style="border-color:var(--unread);border-style:dashed"></i>found but not read</span>
+    </div>
+    <div class="row">
+      <div class="pane"><h3>Frame</h3><div class="frame" style="width:${w * k}px;max-width:100%"><img class="px" style="width:100%" src="/journal/${r.id}/frame.png" alt="">${svg}</div></div>
+      <div class="pane"><h3>Output</h3><img class="px" style="width:${w * k}px;max-width:100%" src="/journal/${r.id}/out.png" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'muted',textContent:'nothing drawn'}))"></div>
+    </div>
+    ${earlier ? `<div class="pane"><h3>Earlier frames (for the key)</h3><div class="row">${earlier}</div></div>` : ""}
+    <div class="pane scroll"><h3>Blocks</h3>${blocks.length ? `<table><tr><th>#</th><th>source</th><th>box</th><th>readings</th><th>key</th><th>speaker / Japanese</th><th>translation</th></tr>` +
+      blocks.map(b => `<tr data-block="${b.block}"><td>${b.block}</td>
+        <td>${badge(kind(b))}${b.dropped ? `<div class="muted">${esc(b.dropped)}</div>` : ""}${"known" in b ? `<div class="muted">${b.known ? "key was in memory" : "new key"}</div>` : ""}</td>
+        <td class="mono">${b.box.join(", ")}<div class="muted">lines ${b.lines.join(", ")}</div></td>
+        <td>${b.readings.map(x => `<div>${esc(x.meiki) || "-"}${x.paddle || x.vision ? `<div class="muted">${esc(x.paddle) || "-"} | ${esc(x.vision) || "-"}</div>` : ""}</div>`).join("")}</td>
+        <td class="mono">${esc(b.key) || "<span class='err'>none</span>"}</td>
+        <td>${b.speaker ? `<b>${esc(b.speaker)}</b><br>` : ""}${esc(b.japanese)}${b.keep ? `<div class="muted">kept as it is</div>` : ""}</td>
+        <td>${b.translation_lines.map(t => esc(t).replace(/⟦\d*\|?/g, "<u>").replace(/⟧/g, "</u>")).join("<br>")}</td></tr>`).join("") + `</table>` : `<p class="muted">${esc(r.stop || "No blocks.")}</p>`}
+    </div>
+    <div class="row">
+      <div class="pane scroll" style="flex:2;min-width:300px"><h3>Lines</h3>${lines.length ? `<table><tr><th>#</th><th>found by</th><th>box</th><th>MeikiOCR</th><th></th></tr>` +
+        lines.map(l => `<tr><td>${l.index}</td><td>${esc(l.by)}</td><td class="mono">${l.box.join(", ")}</td><td>${esc(l.meiki)}</td>
+          <td>${l.read === false ? badge("unread") : inBlock.has(l.index) ? "" : "<span class='muted'>no block</span>"}</td></tr>`).join("") + `</table>` : `<p class="muted">No lines.</p>`}
+        ${(r.classic || []).some(c => !c.covered) ? `<h3 style="margin-top:12px">Classic finder, outside MeikiOCR's lines</h3><table><tr><th>box</th><th>lines read again</th></tr>` +
+          r.classic.filter(c => !c.covered).map(c => `<tr><td class="mono">${c.box.join(", ")}</td><td>${c.lines}</td></tr>`).join("") + `</table>` : ""}
+      </div>
+      <div class="pane" style="flex:1;min-width:240px"><h3>Timings</h3><table>${times.map(t => `<tr><td>${t}</td><td class="mono">${s[t]} s</td></tr>`).join("")}
+        <tr><td><b>total</b></td><td class="mono"><b>${times.reduce((a, t) => a + s[t], 0).toFixed(3)} s</b></td></tr></table>
+        ${api.length ? `<h3 style="margin-top:12px">API</h3><table>${api.map(t => `<tr><td>${t}</td><td class="mono">${esc(typeof s[t] === "object" ? JSON.stringify(s[t]) : s[t])}</td></tr>`).join("")}</table>` : ""}
+        ${r.recall ? `<h3 style="margin-top:12px">Memory lookup</h3><div class="muted">${r.recall.filter(x => x.known).length} of ${r.recall.length} keys known</div>` : ""}
+      </div>
+    </div>
+    ${r.traceback ? `<div class="pane"><h3>Traceback</h3><pre class="mono">${esc(r.traceback)}</pre></div>` : ""}
+    <details class="pane"><summary>record.json</summary><pre class="mono">${esc(JSON.stringify(r, null, 1))}</pre></details>`;
+  document.getElementById("copy").onclick = e => {
+    navigator.clipboard.writeText(r.id).then(() => { e.target.textContent = "Copied"; setTimeout(() => e.target.textContent = "Copy ID", 1200); });
+  };
+  // Hovering a block's row or box shows the other.
+  main.querySelectorAll("[data-block]").forEach(el => {
+    const n = el.dataset.block;
+    if (n === "") return;
+    el.onmouseenter = () => main.querySelectorAll(`[data-block="${n}"]`).forEach(x => x.classList.add("hl"));
+    el.onmouseleave = () => main.querySelectorAll(`[data-block="${n}"]`).forEach(x => x.classList.remove("hl"));
+  });
+}
+
+function sourceOf(r) {
+  const kinds = new Set((r.blocks || []).filter(b => !b.dropped).map(b => b.source));
+  return kinds.size === 1 ? [...kinds][0] : kinds.size ? "mixed" : "none";
+}
+
+const note = () => document.getElementById("note").hidden = App.expert();
+window.addEventListener("expert", note);
+note();
+(id ? screen() : list()).catch(e => { main.innerHTML = `<p class="err">${esc(e)}</p>`; });
+</script>
+</body>
+</html>

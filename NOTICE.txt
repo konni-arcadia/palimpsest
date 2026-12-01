@@ -1,0 +1,62 @@
+Palimpsest
+Copyright the Palimpsest authors.
+Licensed under the GNU Affero General Public License v3.0 only (LICENSE).
+
+This product includes or uses the following third-party works, each under its own license.
+Details, and what a release ships, fetches or leaves to the user: docs/third-party-licenses.md.
+
+
+Code included in this repository
+--------------------------------
+
+core/palimpsest_core.c declares the parts of the libretro API it needs (libretro.h).
+  libretro.h: Copyright (C) The RetroArch team. MIT License.
+
+
+Fonts (fonts/, each with its license file beside it)
+----------------------------------------------------
+
+All under the SIL Open Font License 1.1.
+
+Ark Pixel           Copyright (c) 2021, TakWolf.                                  fonts/ArkPixel-OFL.txt
+Fusion Pixel        Copyright (c) 2022, TakWolf.                                  fonts/FusionPixel-OFL.txt, fonts/FusionPixel-LICENSES
+DotGothic16         Copyright 2020 The DotGothic16 Project Authors.               fonts/DotGothic16-OFL.txt
+Galmuri             Copyright (c) 2019-2025 Lee Minseo.                           fonts/Galmuri-OFL.txt
+Jersey 10           Copyright 2023 The Soft Type Project Authors.                 fonts/Jersey10-OFL.txt
+Micro 5             Copyright 2023 The Soft Type Project Authors.                 fonts/Micro5-OFL.txt
+Noto                Copyright 2022 The Noto Project Authors.                      fonts/Noto-OFL.txt
+Pixelify Sans       Copyright 2021 The Pixelify Sans Project Authors.             fonts/PixelifySans-OFL.txt
+Press Start 2P      Copyright 2012 The Press Start 2P Project Authors,
+                    with Reserved Font Name "Press Start 2P".                     fonts/PressStart2P-OFL.txt
+GNU Unifont         Copyright the Unifont contributors.                           fonts/Unifont-OFL.txt
+
+
+Python libraries (installed from PyPI, not included)
+----------------------------------------------------
+
+numpy (BSD-3-Clause), Pillow (MIT-CMU), opencv-python-headless (Apache-2.0), onnxruntime (MIT),
+meikiocr (Apache-2.0), rapidocr (Apache-2.0), anthropic (Apache-2.0), uharfbuzz (Apache-2.0),
+freetype-py (BSD), shapely (BSD-3-Clause), pyclipper (MIT), pyobjc (MIT, macOS only).
+
+
+Models
+------
+
+PaddleOCR text detection and recognition (PP-OCR), as packaged by RapidOCR.
+  Copyright Baidu and the PaddleOCR authors. Apache License 2.0. Shipped inside the rapidocr
+  package.
+
+MeikiOCR detection and recognition (rtr46/meiki.text.detect.v0, rtr46/meiki.txt.recognition.v0).
+  GNU Lesser General Public License v3.0, per their model cards. Downloaded by the meikiocr
+  library from Hugging Face on first use; not included.
+
+Optional, set up by the user (docs/recipes/), not included and not downloaded by Palimpsest:
+  LaMa (ONNX port), Apache-2.0; anime-whisper, MIT; Gemma 4, Google's Gemma terms;
+  Kyutai TTS, CC-BY 4.0 (its voices: CC-BY 4.0 or CC-BY-NC 4.0).
+
+
+Services
+--------
+
+Translation uses Claude through the Anthropic API or a Claude subscription, under Anthropic's
+terms, with the user's own account.

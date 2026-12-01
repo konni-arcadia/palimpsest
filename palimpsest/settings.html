@@ -1,0 +1,142 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palimpsest settings</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js"></script>
+<style>
+  main { max-width: 1000px; }
+  input[type=number] { width: 7em; }
+  input[type=text] { width: 100%; max-width: 320px; }
+  details.level { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 16px; }
+  details.level > summary { cursor: pointer; padding: 12px 16px; list-style: none; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  details.level > summary::-webkit-details-marker { display: none; }
+  details.level > summary::before { content: "▸"; color: var(--muted); transition: transform .15s; display: inline-block; }
+  details.level[open] > summary::before { transform: rotate(90deg); }
+  details.level h2 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 600; }
+  details.level .body { padding: 0 16px 12px; }
+  .opt { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .opt .flag { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+  .opt .text { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+  .opt .ctl { text-align: right; }
+  .opt.off { opacity: .55; }
+  .opt .tag.cli { color: var(--warn); border-color: var(--warn); }
+  .secret input[type=password] { width: 16em; }
+  .secret .ok { color: var(--ok); }
+  @media (max-width: 520px) { .opt { grid-template-columns: 1fr; } .opt .ctl { text-align: left; } }
+</style>
+</head>
+<body>
+<main id="main">Loading…</main>
+<script>
+const main = document.getElementById("main");
+const opened = {common: true};  // which levels are open, kept across redraws
+let state;
+
+// Options named --no-something are shown the positive way: ticked means the thing is on.
+const positive = o => o.name.startsWith("no_");
+const LEVELS = [
+  ["common", "Common", "What most players change, also on the Play page.", false],
+  ["standard", "Set once", "Tested and kept; most are set once, when setting up a game or a machine.", false],
+  ["experimental", `Experimental <span class="tag exp">less tested</span>`,
+   "New or in development: measured on replays, not yet confirmed in play, or with a known cost. Off by default unless said.", true],
+  ["developer", "Developer", "For measuring and finding faults.", true],
+];
+
+function shown(o) {
+  if (o.kind === "bool") return (positive(o) ? !o.value : o.value) ? "on" : "off";
+  if (o.value === null || o.value === undefined || (Array.isArray(o.value) && !o.value.length)) return "—";
+  return Array.isArray(o.value) ? o.value.map(v => String(v).split("/").pop()).join(", ") : o.value;
+}
+
+function control(o) {
+  if (!o.live || o.inactive) return `<span class="mono">${esc(shown(o))}</span>`;
+  if (o.kind === "bool") return `<label class="switch"><input type="checkbox" data-name="${o.name}" ${(positive(o) ? !o.value : o.value) ? "checked" : ""}><span></span></label>`;
+  if (o.kind === "text") return `<input type="text" data-name="${o.name}" value="${esc(o.value)}" placeholder="${esc(o.default)}">`;
+  if (o.kind === "choice") return `<select data-name="${o.name}">${o.choices.map(([v, n]) =>
+    `<option value="${esc(v)}" ${v === o.value ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
+  return `<input type="number" min="0" step="${o.kind === "float" ? "0.1" : "1"}" data-name="${o.name}" value="${esc(o.value)}">`;
+}
+
+function option(o) {
+  const tags = (o.live ? "" : `<span class="tag" title="Changes on the command line or in the settings file, then a restart">restart</span>`)
+    + (o.cli ? `<span class="tag cli" title="Given on the command line: it wins over the saved file at the next start">command line</span>` : "");
+  return `<div class="opt ${o.inactive ? "off" : ""}">
+    <div><b>${esc(o.label)}</b>${tags} <span class="flag expert">${esc(o.flag)}</span></div>
+    <div class="ctl">${control(o)}</div>
+    <div class="text">${esc(o.text || o.help)}${o.inactive ? ` <i>Does nothing here: ${esc(o.inactive)}.</i>` : ""}</div>
+  </div>`;
+}
+
+// Keys and tokens are write-only: the page shows whether each is set and its last four
+// characters, and sends a new value or a clear; the server never sends a value back.
+function secrets() {
+  const all = Object.entries(state.secrets || {});
+  if (!all.length) return "";
+  return `<details class="level" data-id="secrets" ${opened.secrets ? "open" : ""}>
+    <summary><h2>Keys and tokens</h2><span class="small muted">${all.filter(([, s]) => s.set).length} of ${all.length} set</span></summary>
+    <div class="body"><p class="small muted">Saved in this machine's .env file and used at once. They are never shown again:
+      only whether one is set and its last four characters.</p>
+    ${all.map(([name, s]) => `<div class="opt secret">
+      <div><b>${esc(s.label)}</b> <span class="flag expert">${esc(s.variable)}</span></div>
+      <div class="ctl">${s.set ? `<span class="ok">set ✓</span>${s.last4 ? ` <span class="mono">…${esc(s.last4)}</span>` : ""}` : `<span class="muted">not set</span>`}
+        <input type="password" autocomplete="off" spellcheck="false" data-secret="${name}" placeholder="${s.set ? "replace" : "paste"}">
+        <button data-save="${name}">Save</button>${s.set ? ` <button data-clear="${name}">Clear</button>` : ""}</div>
+      <div class="text">${esc(s.text)}</div></div>`).join("")}</div></details>`;
+}
+
+async function secret(name, clear) {
+  const field = main.querySelector(`input[data-secret="${name}"]`);
+  const value = field.value.trim();
+  if (!clear && !value) return say("Paste the key first", true);
+  if (clear && !confirm(`Clear ${state.secrets[name].label}?`)) return;
+  const r = await post("/settings/secret", clear ? {name, clear: true} : {name, value});
+  field.value = "";
+  if (r.error) say(r.error, true);
+  else say(`${state.secrets[name].label}: ${clear ? "cleared" : "saved"}, in use now`);
+  await load();
+}
+
+function draw() {
+  const el = document.activeElement;  // a field being typed in is not redrawn under the player
+  if ((el?.dataset?.name || el?.dataset?.secret) && el.type !== "checkbox") return;
+  main.innerHTML = `<p class="muted">Live settings apply from the next screen; text already in the memory still comes from it.
+      Changes are saved and loaded at the next start; an option given on the command line wins.
+      <span class="expert">Saved to <span class="mono">${esc(state.file)}</span>.</span></p>`
+    + LEVELS.map(([id, title, intro, expert]) => {
+      const opts = state.options.filter(o => o.level === id);
+      if (!opts.length) return "";
+      const extra = id === "developer" ? `<div class="opt"><div><b>Command line for these settings</b></div><div></div>
+          <div class="text"><pre class="mono">${esc(state.command)}</pre></div></div>` : "";
+      return `<details class="level ${expert ? "expert" : ""}" data-id="${id}" ${opened[id] ? "open" : ""}>
+        <summary><h2>${title}</h2><span class="small muted">${opts.length} settings</span></summary>
+        <div class="body"><p class="small muted">${intro}</p>${opts.map(option).join("")}${extra}</div></details>`;
+    }).join("") + secrets();
+  main.querySelectorAll("button[data-save]").forEach(b => b.onclick = () => secret(b.dataset.save, false));
+  main.querySelectorAll("button[data-clear]").forEach(b => b.onclick = () => secret(b.dataset.clear, true));
+  main.querySelectorAll("input[data-name], select[data-name]").forEach(el => el.onchange = () => change(el));
+  main.querySelectorAll("details.level").forEach(el => el.ontoggle = () => opened[el.dataset.id] = el.open);
+}
+
+async function change(el) {
+  const o = state.options.find(x => x.name === el.dataset.name);
+  const value = o.kind === "bool" ? (positive(o) ? !el.checked : el.checked) : el.value;
+  const r = await post("/settings/set", {name: o.name, value});
+  if (r.error) say(r.error, true);
+  else say(`${o.label}: ${o.kind === "bool" ? (el.checked ? "on" : "off") : value}, applied and saved`);
+  el.blur();
+  await load();
+}
+
+async function load() {
+  state = await (await fetch("/settings/state.json")).json();
+  draw();
+}
+
+load().catch(e => { main.innerHTML = `<p class="err">The server does not answer: ${esc(e)}</p>`; });
+</script>
+</body>
+</html>

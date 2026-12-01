@@ -1,0 +1,840 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palimpsest seed</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js"></script>
+<style>
+  #tabs { display: flex; gap: 4px; padding: 8px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  #tabs button { border: 1px solid transparent; background: none; color: var(--muted); }
+  #tabs button.on { background: var(--panel); color: var(--ink); border-color: var(--line); font-weight: 600; }
+  #tabs button.expert { color: var(--exp); }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 470px; gap: 16px; }
+  @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+  input[type=number] { width: 4.8em; }
+  button.on { background: var(--api); color: #fff; border-color: var(--api); }
+  .help { color: var(--muted); font-size: 13px; margin: 4px 0 10px; max-width: 70em; }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
+  .pane h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+  .conf { font-size: 11px; padding: 0 5px; border-radius: 4px; color: #fff; }
+  .conf.hi { background: #2e7d4f; } .conf.mid { background: #8a7a2a; } .conf.lo { background: #9a3b3b; }
+  table.model th { text-align: left; font-weight: normal; color: var(--muted, #888); padding-right: 10px; vertical-align: top; }
+  .by { font-size: 11px; padding: 0 5px; border-radius: 4px; background: var(--line); white-space: nowrap; }
+  .by.owner { background: var(--owner); color: #fff; }
+  .by.api { background: var(--api); color: #fff; }
+  .by.unsure { background: var(--warn); color: #fff; }
+  .by.web { background: #6a5acd; color: #fff; }
+  .masked { cursor: pointer; letter-spacing: 2px; color: var(--muted, #888); }
+  .kept { font-size: 12px; color: var(--owner); white-space: nowrap; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 3px 0; }
+  .tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  #view { position: relative; display: inline-block; max-width: 100%; }
+  canvas { image-rendering: pixelated; max-width: 100%; display: block; border: 1px solid var(--line); }
+  #pop { position: absolute; display: none; background: var(--panel); border: 1px solid var(--warn); border-radius: 8px; padding: 6px 8px; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
+  #strip { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; }
+  #strip img { height: 56px; image-rendering: pixelated; border: 2px solid transparent; cursor: pointer; }
+  #strip img.on { border-color: var(--api); }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { padding: 3px 6px; border-top: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  th { font-weight: 500; color: var(--muted); font-size: 12px; }
+  tr.sel { background: var(--sel); }
+  .card { border-top: 1px solid var(--line); padding: 6px 0; }
+  .card:first-child { border-top: 0; }
+  .card.sel { background: var(--sel); margin: 0 -14px; padding: 6px 14px; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+  .tab { display: none; }
+  .tab.on { display: block; }
+  .bars { display: flex; align-items: flex-end; gap: 2px; height: 70px; border-bottom: 1px solid var(--line); position: relative; }
+  .bars i { display: block; width: 9px; background: var(--api); opacity: .75; }
+  .bars .wait { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--owner); }
+  #previewinfo { font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>Seed of</b>
+  <select id="gamepick"></select>
+  <span id="folder" class="muted mono expert"></span>
+  <span style="flex:1"></span>
+  <button id="undo" title="Puts back the file the newest change of yours modified, as it was before it">Undo my last change</button>
+</div>
+<div id="tabs">
+  <button data-tab="layouts" class="on">Windows</button>
+  <button data-tab="glossary">Glossary</button>
+  <button data-tab="story">Story</button>
+  <button data-tab="game">Game</button>
+  <button data-tab="fonts" class="expert">Fonts</button>
+  <button data-tab="rhythm" class="expert">Rhythm</button>
+  <button data-tab="learning" class="expert">Learning</button>
+  <button data-tab="history" class="expert">History</button>
+</div>
+<main>
+<div class="tab on" id="tab-layouts">
+  <p class="help">The windows the game draws its text in, learnt from play: a <b>window</b> (a box the game draws, or the
+    place its text always takes) holds <b>slots</b>, where the translation is written (a name plate, the text).
+    Remove a window that is wrong; <span class="expert">correct them over a screen of the game.</span> What you change is marked <span class="by owner">you</span> and play never
+    changes it; tick <span class="kept">kept</span> on a window or slot to freeze all of it.</p>
+  <div class="grid">
+    <section>
+      <div class="pane">
+        <div class="tools">
+          <button data-mode="select" class="on expert" title="Click a slot or a window; drag it to move it, drag a handle to resize it; arrow keys move it by a pixel; Delete removes it">Select / move</button>
+          <button data-mode="window" class="expert" title="Drag a rectangle over the screen: a new window, with one slot filling it">Draw a window</button>
+          <button data-mode="slot" class="expert" title="Drag a rectangle inside a window: a new slot in it">Draw a slot</button>
+          <span style="flex:1"></span>
+          <label title="Off: only the windows on this screen, and the one selected"><input type="checkbox" id="showall"> all windows</label>
+          <label><input type="checkbox" id="showlines" checked> lines read</label>
+          <label class="expert" title="The screen drawn again with the layouts as they are now, from translations already made: no API call"><input type="checkbox" id="preview"> translation preview</label>
+        </div>
+        <div id="view"><canvas id="cv" tabindex="0"></canvas>
+          <div id="pop"></div></div>
+        <div id="previewinfo" class="muted"></div>
+        <div id="strip"></div>
+        <p class="muted" id="shotnote">Screens of this game seen in play (the journal's, newest first).</p>
+      </div>
+    </section>
+    <aside>
+      <div class="pane"><h3>Selected</h3><div id="selected" class="muted">Click a slot or a window on the screen.</div></div>
+      <div class="pane"><h3>Windows</h3><div id="wins"></div></div>
+    </aside>
+  </div>
+</div>
+<div class="tab" id="tab-fonts">
+  <p class="help">The font each slot is written in, per screen size: learnt after a few screens (<span class="by">play</span>)
+    or set by you. Empty: the writer picks one from the height of the game's own glyphs. The glyph height and line
+    pitch are the game's, measured on its boxes; the writer draws lines that far apart.</p>
+  <div class="pane"><h3>Fonts by slot</h3><div id="fonttable"></div></div>
+  <div class="pane"><h3>Fonts the server has</h3><div id="ladder"></div></div>
+  <div class="pane"><h3>This session's writer (not kept in the seed)</h3><div id="style"></div></div>
+</div>
+<div class="tab" id="tab-glossary">
+  <p class="help">Names and terms, and how they are translated. An entry marked <span class="by api">translator</span>
+    may still be changed by the translator; one you set or tick <span class="kept">kept</span> is yours: the translator
+    never changes it, and is given it on every screen where the term shows. Names marked <span class="by web">web</span>
+    were agreed before play from the game's localisation; those not met in play yet are masked (★★★), since a name can
+    give away the story: click one to see it.</p>
+  <div class="pane" id="names"></div>
+  <div class="pane"><div class="row">language <select id="lang"></select> <input id="filter" placeholder="filter"> <span id="gcount" class="muted"></span></div>
+    <div id="gloss"></div></div>
+</div>
+<div class="tab" id="tab-story">
+  <p class="help">What a translator would know of the game, given with every screen: its tone, the narrator's voice,
+    how each character speaks and who says <span id="addrwords">tu or vous</span> to whom, and the story so far. The
+    sheet is prepared once from the web next to the names (<span class="by web">web</span>); what you change is yours
+    (<span class="by owner">you</span>): no call changes it again. Characters not met in play yet are masked (★★★), and
+    so is how two of them address each other until both are met: click one to see it.</p>
+  <div class="pane" id="sheetstate"></div>
+  <div class="pane"><h3>Tone</h3><div id="tone"></div></div>
+  <div class="pane"><h3>Narration</h3><div id="narrator"></div></div>
+  <div class="pane"><h3>Characters</h3><div id="chars"></div></div>
+  <div class="pane"><h3>How they say “you”</h3><div id="address"></div></div>
+  <div class="pane"><h3>The story so far</h3><div id="summary"></div></div>
+</div>
+<div class="tab" id="tab-rhythm">
+  <p class="help">How long text must stay still before it is taken as typed out and translated. The server measures the
+    longest pause inside each text (a slow ellipsis) and waits past most of them. Set your own wait to use it as it is.</p>
+  <div class="pane" id="rhythm"></div>
+</div>
+<div class="tab" id="tab-game">
+  <div class="pane"><h3>What the game was recognised as</h3><div id="identity"></div></div>
+  <div class="pane"><h3>Notes to the translator</h3>
+    <p class="help">Given with every request for this game: how it marks speech, who is who, the tone.</p>
+    <textarea id="notes" rows="4" style="width:100%"></textarea>
+    <div class="row"><span class="expert">characters that open a speech at a line's start <input id="opens" style="width:8em"></span> <button id="savegame">Save</button></div></div>
+  <div class="pane expert"><h3>Files in the seed</h3><div id="files"></div></div>
+</div>
+<div class="tab" id="tab-learning">
+  <p class="help">The layouts are learnt from the screens played: their geometry is kept (no image, no text), so a
+    restart carries on.</p>
+  <div class="pane" id="learning"></div>
+</div>
+<div class="tab" id="tab-history">
+  <p class="help">Your changes, newest first. Undo puts back the file as it was before the newest one; what play learnt
+    meanwhile goes with it, and is learnt again.</p>
+  <div class="pane" id="history"></div>
+</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d");
+const COLOURS = ["#2b6cd4", "#d33a3a", "#1f9d55", "#e08a00", "#8e44ad", "#16a3b8", "#c2185b"];
+const ROLES = ["dialogue", "caption", "menu", "panel", "text"];
+let st = null, game = new URLSearchParams(location.search).get("game") || "", shot = null;
+let img = new Image(), shown = null, sel = {window: null, slot: null}, drag = null, mode = "select", draft = null;
+let previewing = 0;
+
+async function edit(kind, change) {
+  const body = {game: st.game.id, kind, ...change};
+  if (kind === "layout" && shot && !body.size) body.size = shot.size;
+  const r = await (await fetch("/seed/edit", {method: "POST", body: JSON.stringify(body)})).json();
+  if (r.error) say(r.error, true); else say("saved");
+  await load();
+  if ($("preview").checked && kind !== "glossary" && kind !== "sheet") drawPreview();
+  return !r.error;
+}
+const L = (kind, change) => edit("layout", change);
+const by = (b, what) => b ? `<span class="by ${b === "owner" ? "owner" : b === "unsure" ? "unsure" : ""}" title="${esc(what || "")} set by ${b === "owner" ? "you" : b === "unsure" ? "nobody yet" : b}">${b === "owner" ? "you" : esc(b)}</span>` : "";
+const res = s => `${s[0]}x${s[1]}`;
+const lay = () => st.layouts;
+function resolved(kind) { return shot ? ((lay().at[kind] || {})[res(shot.size)] || []) : []; }
+const allNames = () => [...lay().used, ...lay().proposed].map(w => w.name);
+const colour = name => COLOURS[Math.max(0, allNames().indexOf(name)) % COLOURS.length];
+const stored = name => lay().used.find(w => w.name === name);
+const px = name => resolved("used").find(w => w.name === name);
+const box = w => w.frame || [Math.min(...w.slots.map(s => s.rect[0])), Math.min(...w.slots.map(s => s.rect[1])),
+                             Math.max(...w.slots.map(s => s.rect[2])), Math.max(...w.slots.map(s => s.rect[3]))];
+
+// ---- the screen -------------------------------------------------------------------------------
+function scale() { return shot ? cv.width / shot.size[0] : 1; }
+function selRect() {
+  const w = px(sel.window);
+  if (!w) return null;
+  if (!sel.slot) return box(w);
+  const s = w.slots.find(x => x.name === sel.slot);
+  return s ? s.rect : null;
+}
+function handles(r) {
+  const [x0, y0, x1, y1] = r, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  return {nw: [x0, y0], n: [mx, y0], ne: [x1, y0], e: [x1, my], se: [x1, y1], s: [mx, y1], sw: [x0, y1], w: [x0, my]};
+}
+function draw() {
+  if (!shot) { cv.width = 360; cv.height = 50; ctx.fillStyle = "#888"; ctx.font = "13px system-ui";
+    ctx.fillText("No screen of this game seen yet (play it with --journal).", 8, 28); return; }
+  const k = Math.max(2, Math.floor(Math.min(960, $("view").parentElement.clientWidth - 30) / shot.size[0]));
+  cv.width = shot.size[0] * k; cv.height = shot.size[1] * k;
+  ctx.imageSmoothingEnabled = false;
+  const pic = $("preview").checked && shown && shown.complete && shown.naturalWidth ? shown : img;
+  if (pic.complete && pic.naturalWidth) ctx.drawImage(pic, 0, 0, cv.width, cv.height);
+  const faint = pic === shown;
+  if ($("showlines").checked && !faint) {
+    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.setLineDash([]);
+    for (const [x, y, w, h] of shot.boxes) ctx.strokeRect(x * k + .5, y * k + .5, w * k, h * k);
+  }
+  for (const kind of ["used", "proposed"]) for (const w of resolved(kind)) {
+    const on = shot.windows.includes(w.name), c = colour(w.name), picked = sel.window === w.name;
+    if (!on && !picked && !$("showall").checked) continue;
+    ctx.globalAlpha = faint ? (picked ? .9 : .25) : (on || picked ? 1 : .35);
+    ctx.strokeStyle = c; ctx.fillStyle = c;
+    const f = box(w);
+    ctx.lineWidth = picked && !sel.slot ? 3 : 1;
+    ctx.setLineDash(kind === "proposed" ? [6, 4] : w.box === "virtual" ? [2, 3] : []);
+    ctx.strokeRect(f[0] * k + .5, f[1] * k + .5, (f[2] - f[0]) * k, (f[3] - f[1]) * k);
+    ctx.font = "bold 11px system-ui";
+    const tag = `${w.name}${w.kept ? " · kept" : ""}${kind === "proposed" ? " · proposed" : ""}`;
+    const tw = ctx.measureText(tag).width + 6, ty = f[1] * k - 15 < 0 ? f[3] * k + 1 : f[1] * k - 15;
+    ctx.fillRect(f[0] * k, ty, tw, 14); ctx.fillStyle = "#fff"; ctx.fillText(tag, f[0] * k + 3, ty + 11);
+    for (const s of w.slots) {
+      const ps = picked && sel.slot === s.name, r = s.rect;
+      ctx.setLineDash(kind === "proposed" ? [6, 4] : []);
+      ctx.strokeStyle = c; ctx.lineWidth = ps ? 3 : 2;
+      ctx.strokeRect(r[0] * k, r[1] * k, (r[2] - r[0]) * k, (r[3] - r[1]) * k);
+      if (ps) { ctx.fillStyle = c; ctx.globalAlpha = .08; ctx.fillRect(r[0] * k, r[1] * k, (r[2] - r[0]) * k, (r[3] - r[1]) * k); ctx.globalAlpha = 1; }
+      ctx.fillStyle = c; ctx.font = "11px system-ui";
+      ctx.fillText(`${s.name}${s.role === "tag" ? " (name)" : ""}${s.kept ? " · kept" : ""}`, r[0] * k + 3, r[3] * k - 3);
+      ctx.setLineDash([2, 3]); ctx.lineWidth = 1;
+      for (const v of s.variants || []) if (v.rect) ctx.strokeRect(v.rect[0] * k, v.rect[1] * k, (v.rect[2] - v.rect[0]) * k, (v.rect[3] - v.rect[1]) * k);
+      ctx.setLineDash([]);
+      for (const v of [s, ...(s.variants || [])]) for (const [ax, ay, ah] of v.anchors || []) {
+        ctx.beginPath(); ctx.moveTo(ax * k, ay * k); ctx.lineTo(ax * k, (ay + ah) * k); ctx.stroke();
+      }
+    }
+  }
+  ctx.globalAlpha = 1; ctx.setLineDash([]);
+  const r = selRect();
+  if (r && mode === "select" && stored(sel.window) && App.expert()) for (const [x, y] of Object.values(handles(r))) {
+    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#2b6cd4"; ctx.lineWidth = 2;
+    ctx.fillRect(x * k - 4, y * k - 4, 8, 8); ctx.strokeRect(x * k - 4, y * k - 4, 8, 8);
+  }
+  if (draft) {
+    ctx.strokeStyle = "#e08a00"; ctx.setLineDash([5, 3]); ctx.lineWidth = 2;
+    const [x0, y0, x1, y1] = draft.rect;
+    ctx.strokeRect(x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k); ctx.setLineDash([]);
+  }
+}
+function at(e) {
+  const b = cv.getBoundingClientRect(), k = scale() * b.width / cv.width;
+  return [(e.clientX - b.left) / k, (e.clientY - b.top) / k, 6 / k];
+}
+function hit(x, y, tol) {  // what is under a point: a handle of the selection, a slot (smallest), a window's edge
+  const r = selRect();
+  if (r && stored(sel.window)) for (const [name, [hx, hy]] of Object.entries(handles(r)))
+    if (Math.abs(x - hx) <= tol && Math.abs(y - hy) <= tol) return {...sel, handle: name};
+  const slots = [], wins = [];
+  for (const kind of ["used", "proposed"]) for (const w of resolved(kind)) {
+    if (!shot.windows.includes(w.name) && w.name !== sel.window && !$("showall").checked) continue;
+    for (const s of w.slots) {
+      const q = s.rect;
+      if (x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3])
+        slots.push({window: w.name, slot: s.name, area: (q[2] - q[0]) * (q[3] - q[1]), off: shot.windows.includes(w.name) ? 0 : 1});
+    }
+    const f = box(w);
+    if (x >= f[0] - tol && x <= f[2] + tol && y >= f[1] - tol && y <= f[3] + tol)
+      wins.push({window: w.name, slot: null, area: (f[2] - f[0]) * (f[3] - f[1]),
+                 edge: Math.min(Math.abs(x - f[0]), Math.abs(x - f[2]), Math.abs(y - f[1]), Math.abs(y - f[3])) <= tol});
+  }
+  const edge = wins.filter(w => w.edge).sort((a, b) => a.area - b.area)[0];
+  if (edge) return edge;
+  return slots.sort((a, b) => a.off - b.off || a.area - b.area)[0] || wins.sort((a, b) => a.area - b.area)[0] || null;
+}
+cv.addEventListener("mousedown", e => {
+  if (!shot) return;
+  const [x, y, tol] = at(e);
+  cv.focus();
+  hidePop();
+  if (mode !== "select") { draft = {x, y, rect: [x, y, x, y]}; return; }
+  const h = hit(x, y, tol);
+  if (!h) { sel = {window: null, slot: null}; render(); return; }
+  sel = {window: h.window, slot: h.slot};
+  const r = selRect();
+  drag = App.expert() && stored(h.window) && r ? {r0: [...r], x, y, handle: h.handle || null, moved: false} : null;
+  render();
+});
+cv.addEventListener("mousemove", e => {
+  const [x, y] = at(e);
+  if (draft) { draft.rect = [Math.round(Math.min(draft.x, x)), Math.round(Math.min(draft.y, y)), Math.round(Math.max(draft.x, x)), Math.round(Math.max(draft.y, y))]; draw(); return; }
+  if (!drag) return;
+  const dx = Math.round(x - drag.x), dy = Math.round(y - drag.y);
+  let [x0, y0, x1, y1] = drag.r0;
+  const hd = drag.handle;
+  if (!hd) { x0 += dx; x1 += dx; y0 += dy; y1 += dy; }
+  else {
+    if (hd.includes("w")) x0 = Math.min(x1 - 2, x0 + dx);
+    if (hd.includes("e")) x1 = Math.max(x0 + 2, x1 + dx);
+    if (hd.includes("n")) y0 = Math.min(y1 - 2, y0 + dy);
+    if (hd.includes("s")) y1 = Math.max(y0 + 2, y1 + dy);
+  }
+  drag.rect = [x0, y0, x1, y1]; drag.moved = dx || dy;
+  live(drag.rect, !hd); draw();
+});
+function live(r, moving) {  // the selection drawn where it is being dragged, before the server has it
+  const w = px(sel.window);
+  if (!w) return;
+  if (sel.slot) { w.slots.find(s => s.name === sel.slot).rect = r; return; }
+  const old = box(w), dx = r[0] - old[0], dy = r[1] - old[1];
+  if (moving) for (const s of w.slots) s.rect = [s.rect[0] + dx, s.rect[1] + dy, s.rect[2] + dx, s.rect[3] + dy];
+  w.frame = r;
+}
+window.addEventListener("mouseup", e => {
+  if (draft) {
+    const r = draft.rect; draft = null;
+    if (r[2] - r[0] < 3 || r[3] - r[1] < 3) { draw(); return; }
+    draft = {rect: r}; draw(); showPop(r); return;
+  }
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (!d.moved) return;
+  if (sel.slot) L(0, {window: sel.window, slot: sel.slot, action: "rect", value: d.rect});
+  else L(0, {window: sel.window, action: "window-rect", value: d.rect});
+});
+cv.addEventListener("keydown", e => {
+  const r = selRect();
+  if (!r || !stored(sel.window) || !App.expert()) return;
+  if (e.key === "Delete" || e.key === "Backspace") {
+    e.preventDefault();
+    if (sel.slot) L(0, {window: sel.window, slot: sel.slot, action: "delete-slot"});
+    else if (confirm(`Remove the window ${sel.window}? It will not be learnt again (you can put it back from the list of removed windows).`))
+      L(0, {window: sel.window, action: "reject"});
+    return;
+  }
+  const step = e.shiftKey ? 8 : 1, d = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step]}[e.key];
+  if (!d) return;
+  e.preventDefault();
+  const q = [r[0] + d[0], r[1] + d[1], r[2] + d[0], r[3] + d[1]];
+  live(q, true); draw();
+  clearTimeout(nudge.t);
+  nudge.t = setTimeout(() => sel.slot ? L(0, {window: sel.window, slot: sel.slot, action: "rect", value: q})
+                                      : L(0, {window: sel.window, action: "window-rect", value: q}), 350);
+});
+function nudge() {}
+function showPop(r) {
+  const p = $("pop"), k = cv.getBoundingClientRect().width / shot.size[0];
+  const inWin = resolved("used").filter(w => { const f = box(w), cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2;
+    return cx >= f[0] && cx <= f[2] && cy >= f[1] && cy <= f[3]; }).map(w => w.name);
+  const target = sel.window && stored(sel.window) ? sel.window : inWin[0];
+  if (mode === "slot" && !target) { say("Draw a slot inside a window (or select the window first)", true); draft = null; draw(); return; }
+  p.innerHTML = mode === "window"
+    ? `New window, role <select id="poprole">${ROLES.map(x => `<option>${x}</option>`).join("")}</select>
+       <button id="popok">Add</button> <button id="popno">Cancel</button>`
+    : `New slot in <b class="mono">${esc(target)}</b>: <select id="poprole"><option value="text">text</option><option value="tag">name (tag)</option></select>
+       <button id="popok">Add</button> <button id="popno">Cancel</button>`;
+  p.style.left = Math.min(r[0] * k, cv.clientWidth - 280) + "px"; p.style.top = (r[3] * k + 6) + "px"; p.style.display = "block";
+  $("popno").onclick = () => { hidePop(); };
+  $("popok").onclick = async () => {
+    const role = $("poprole").value; hidePop();
+    const had = new Set(lay().used.flatMap(w => [w.name, ...w.slots.map(s => `${w.name}/${s.name}`)]));
+    if (mode === "window") await L(0, {action: "add-window", value: {rect: r, role}});
+    else await L(0, {window: target, action: "add-slot", value: {rect: r, role}});
+    for (const w of lay().used) {  // the new one selected
+      if (!had.has(w.name)) sel = {window: w.name, slot: null};
+      for (const s of w.slots) if (had.has(w.name) && !had.has(`${w.name}/${s.name}`)) sel = {window: w.name, slot: s.name};
+    }
+    setMode("select");
+  };
+}
+function hidePop() { $("pop").style.display = "none"; if (draft) { draft = null; draw(); } }
+function setMode(m) {
+  mode = m; hidePop();
+  for (const b of document.querySelectorAll("[data-mode]")) b.classList.toggle("on", b.dataset.mode === m);
+  cv.style.cursor = m === "select" ? "default" : "crosshair"; draw();
+}
+for (const b of document.querySelectorAll("[data-mode]")) b.onclick = () => setMode(b.dataset.mode);
+$("showlines").onchange = draw; $("showall").onchange = draw;
+$("preview").onchange = () => { if ($("preview").checked) drawPreview(); else { $("previewinfo").textContent = ""; draw(); } };
+
+async function drawPreview() {
+  if (!shot || !$("preview").checked) return;
+  const n = ++previewing;
+  $("previewinfo").textContent = "Drawing the translation…";
+  const r = await (await fetch("/seed/preview", {method: "POST", body: JSON.stringify({game: st.game.id, shot: shot.id})})).json();
+  if (n !== previewing) return;
+  if (r.error) { $("previewinfo").textContent = r.error; shown = null; draw(); return; }
+  shown = new Image(); shown.onload = draw; shown.src = "data:image/png;base64," + r.image;
+  const fonts = r.blocks.filter(b => b.layout).map(b => `${esc(b.layout)}: ${esc(b.font || "?")}${b.shrunk ? " (a narrower font: the text is too long for the slot's)" : ""}${b.fits === false ? " (too long even so)" : ""}`);
+  $("previewinfo").innerHTML = `Drawn from translations already made: ${r.matched} block(s) found${r.missed ? `, ${r.missed} not translated yet (left as read)` : ""}.
+    ${fonts.length ? "In slots: " + fonts.join(" · ") : "No block in a slot on this screen."}`;
+}
+
+// ---- the panels -------------------------------------------------------------------------------
+function fontSelect(attrs, current) {
+  return `<select ${attrs}><option value="">by glyph height</option>${lay().fonts.map(f => `<option ${f === current ? "selected" : ""}>${esc(f)}</option>`).join("")}</select>`;
+}
+function sure(c) {  // a confidence as a small badge
+  if (c == null) return "";
+  const cls = c >= 0.85 ? "hi" : c >= 0.6 ? "mid" : "lo";
+  return `<span class="conf ${cls}" title="how sure play is, from the screens seen">${Math.round(100 * c)}%</span>`;
+}
+function modelPanel(w, used) {  // the box model (boxmodel.py): what play learnt of the box, each with how sure it is
+  const m = w.model || {}, p = m.position || {}, d = `data-w="${esc(w.name)}"`;
+  const mode = {fixed: "stays at its place", set: `goes to a few places (${(p.places || []).filter(x => x[1] >= 2).length})`,
+                free: "moves anywhere: found on each screen"}[p.mode] || "stays at its place";
+  const axis = (a, names) => a ? (a.fixed ? `${names[a.edge]} fixed at ${a.value} px` : "moves") : "";
+  const size = (x, word) => x ? (x.fixed ? `${word} ${x.value} px` : `${word} ${x.range[0]}–${x.range[1]} px`) + " " + sure(x.confidence) : "";
+  const pt = m.portrait, nm = m.name;
+  const face = pt ? (pt.sides.length ? pt.sides.join(" or ") + (pt.optional ? ", or none" : "") : "none") + " " + sure(pt.confidence)
+               + ` <span class="muted">(seen left ${pt.left}, right ${pt.right}, none ${pt.none})</span>` : "";
+  const name = nm ? ({plate: "a plate on its top edge", "first row": "on the box's first row", none: "none"}[nm.kind] || nm.kind)
+               + (nm.optional ? ", not always" : "") + " " + sure(nm.confidence) : "";
+  const choose = used ? `<select data-a="position" ${d} title="Whether the box is searched for on each screen">
+      ${[["play", "as play learnt"], ["fixed", "always here"], ["set", "a few places"], ["free", "anywhere"]].map(([v, t]) =>
+        `<option value="${v}" ${(p.by === "owner" ? p.mode : "play") === v ? "selected" : ""}>${t}</option>`).join("")}</select>` : "";
+  return `<table class="model"><tr><th>box</th><td>${mode} ${sure(p.confidence)} ${by(p.by, "position")} ${choose}
+      ${p.x ? `<div class="muted">across: ${axis(p.x, {start: "left edge", end: "right edge", middle: "middle"})} · down: ${axis(p.y, {start: "top", end: "bottom", middle: "middle"})}</div>` : ""}</td></tr>
+    ${m.size ? `<tr><th>size</th><td>${size(m.size.width, "width")} · ${size(m.size.height, "height")}</td></tr>` : ""}
+    ${pt ? `<tr><th>portrait</th><td>${face}</td></tr>` : ""}
+    ${nm ? `<tr><th>name</th><td>${name}</td></tr>` : ""}
+    <tr><th>lines</th><td>${used ? `<select data-a="line-pitch" ${d} title="How far apart the translation's lines are">
+      ${[["game", "at the game's spacing"], ["free", "as the font needs, when the box has room"]].map(([v, t]) =>
+        `<option value="${v}" ${(w.line_pitch || "game") === v ? "selected" : ""}>${t}</option>`).join("")}</select>` :
+      (w.line_pitch === "free" ? "as the font needs" : "at the game's spacing")} ${by(w.line_pitch_by, "line spacing")}</td></tr>
+    ${m.screens ? `<tr><th></th><td class="muted">learnt from ${m.screens} screens</td></tr>` : ""}</table>`;
+}
+function selectedPanel() {
+  const el = $("selected"), w = stored(sel.window) || lay().proposed.find(x => x.name === sel.window);
+  if (!w) { el.innerHTML = `<span class="muted">Click a slot or a window on the screen, or draw a missing one.</span>`; return; }
+  const used = !!stored(sel.window), p = (resolved(used ? "used" : "proposed")).find(x => x.name === w.name);
+  const d = `data-w="${esc(w.name)}"`, f = p ? box(p) : null;
+  const rows = w.slots.map(s => {
+    const ps = p && p.slots.find(x => x.name === s.name) || {}, r = ps.rect, ds = `${d} data-s="${esc(s.name)}"`;
+    return `<tr class="${sel.slot === s.name ? "sel" : ""}" data-pick="${esc(s.name)}">
+      <td><b>${esc(s.name)}</b></td>
+      <td>${used ? `<select data-a="role" ${ds}>${["text", "tag"].map(x => `<option value="${x}" ${x === s.role ? "selected" : ""}>${x === "tag" ? "name" : x}</option>`).join("")}</select>` : esc(s.role)}</td>
+      <td class="mono">${r ? `${r[2] - r[0]}×${r[3] - r[1]}` : ""} ${by(s.rect_by, "room")}</td>
+      <td>${used ? `<select data-a="align" ${ds}><option value="left" ${s.align === "left" ? "selected" : ""}>left</option><option value="center" ${s.align === "center" ? "selected" : ""}>centred</option></select>` : esc(s.align)} ${by(s.align_by, "alignment")}</td>
+      <td>${used ? `<input type="number" min="1" data-a="lines" ${ds} value="${s.lines ?? ""}" style="width:3.5em">` : s.lines ?? ""}</td>
+      <td>${used ? `<label class="kept"><input type="checkbox" data-a="keep" ${ds} ${s.kept ? "checked" : ""}> kept</label>
+        <button class="danger" data-a="delete-slot" ${ds} title="Delete this slot: it is never learnt again in this window">✕</button>` : ""}</td></tr>
+      <tr class="${sel.slot === s.name ? "sel" : ""}"><td></td><td colspan="5" class="mono">
+        font ${used ? fontSelect(`data-a="font" ${ds}`, ps.font) : esc(ps.font || "by glyph height")} ${by(ps.font_by, "font")}
+        · glyphs ${used ? `<input type="number" step="0.5" data-a="measure" data-k="glyph" ${ds} value="${ps.glyph ?? ""}" style="width:3.8em">` : ps.glyph ?? "—"}
+        pitch ${used ? `<input type="number" step="0.5" data-a="measure" data-k="pitch" ${ds} value="${ps.pitch ?? ""}" style="width:3.8em">` : ps.pitch ?? "—"} px
+        ${by(s.pitch_by || s.glyph_by)}
+        ${(s.variants || []).map(v => `<div>variant <b>${esc(v.name)}</b> ${esc(v.align)} ${by(v.source === "owner" ? "owner" : v.align_by)} · seen on ${v.seen ?? 0} texts
+          ${used ? `<button class="danger" data-a="delete-variant" ${ds} data-v="${esc(v.name)}">delete</button>` : ""}</div>`).join("")}
+        ${used && !(s.variants || []).some(v => v.name === "centred") ? `<button data-a="add-variant" ${ds}>add a centred form</button>` : ""}</td></tr>`;
+  }).join("");
+  el.innerHTML = `<div class="row"><span class="swatch" style="background:${colour(w.name)}"></span><b class="mono">${esc(w.name)}</b>
+      ${used && App.expert() ? `<select data-a="role" ${d}>${ROLES.map(x => `<option ${x === w.role ? "selected" : ""}>${x}</option>`).join("")}</select>` : esc(w.role)} ${by(w.role_by)}
+      ${used ? `<label class="kept expert" title="Play changes nothing in it and never replaces it"><input type="checkbox" data-a="keep" ${d} ${w.kept ? "checked" : ""}> kept</label>` : `<span class="muted">proposed, waiting for your yes</span>`}</div>
+    <div class="row muted expert">${w.box === "found" ? "a box the game draws" : w.box === "virtual" ? "no box drawn: where its text always is" : w.box === "hand" ? "drawn by you" : "from the text's places"}
+      · ${f ? `${f[0]},${f[1]} → ${f[2]},${f[3]} px` : ""} ${by(w.place_by)} · seen on ${w.seen ?? "?"} screens${w.cut ? ` · cuts ${Math.round(100 * w.cut)}% of blocks` : ""}</div>
+    ${modelPanel(w, used)}
+    <div class="row">${used ? `<span class="expert">order <input type="number" data-a="z" ${d} value="${w.z ?? 0}" title="higher is taken first, above the others">
+      ${w.source !== "owner" ? `<button data-a="accept" ${d}>mark as mine</button>` : ""}</span>
+      <button class="danger" data-a="reject" ${d}>remove this window</button>` : `<button data-a="accept" ${d}>use it</button> <button class="danger" data-a="reject-proposed" ${d}>no</button>`}</div>
+    <table class="expert"><tr><th>slot</th><th>role</th><th>room</th><th>align</th><th>lines</th><th></th></tr>${rows}</table>
+    ${used ? `<p class="muted expert">Draw a missing slot with “Draw a slot”. A slot drawn by hand takes the lines inside it whenever its window is on screen.</p>` : ""}`;
+}
+function windowsPanel() {
+  const card = (w, kind) => `<div class="card ${sel.window === w.name ? "sel" : ""}" data-win="${esc(w.name)}" data-kind="${kind}">
+    <div class="row"><span class="swatch" style="background:${colour(w.name)}"></span><b class="mono">${esc(w.name)}</b> ${esc(w.role)}
+      ${w.kept ? `<span class="kept">kept</span>` : ""} <span class="muted">${w.slots.map(s => esc(s.name)).join(", ")}</span>
+      <span class="muted">· ${st.layouts.shots.filter(x => x.windows.includes(w.name)).length} of these screens</span>
+      ${kind === "rejected" ? `<button data-a="restore" data-w="${esc(w.name)}">put back</button>` : ""}</div></div>`;
+  $("wins").innerHTML = `<div class="row"><button id="relearn" title="Rebuilds the windows play learnt with today's code, from this game's recorded screens. What you changed stays. Undo puts the windows back.">Relearn from recorded screens</button>
+      <span class="muted">no call; your changes stay; undoable</span></div>`
+    + (lay().used.map(w => card(w, "used")).join("") || `<p class="muted">None yet: they come from the 3rd screen with text.</p>`)
+    + (lay().proposed.length ? `<h3 style="margin-top:10px">Proposed (they would cut a few text blocks)</h3>` + lay().proposed.map(w => card(w, "proposed")).join("") : "")
+    + (lay().rejected.length ? `<h3 style="margin-top:10px">Removed (not learnt again)</h3>` + lay().rejected.map(w => card(w, "rejected")).join("") : "");
+}
+function layoutChange(e) {
+  const t = e.target, a = t.dataset.a;
+  if (!a || t.tagName === "BUTTON") return;
+  const c = {window: t.dataset.w, slot: t.dataset.s || undefined, variant: t.dataset.v || undefined, action: a};
+  if (a === "keep") c.value = t.checked;
+  else if (a === "z" || a === "lines") c.value = Number(t.value);
+  else if (a === "measure") c.value = {[t.dataset.k]: t.value === "" ? null : Number(t.value)};
+  else c.value = t.value;
+  if (t.dataset.size) c.size = t.dataset.size.split("x").map(Number);
+  L(0, c);
+}
+function layoutClick(e) {
+  const t = e.target;
+  if (t.tagName === "BUTTON" && t.dataset.a) {
+    const a = t.dataset.a, c = {window: t.dataset.w, slot: t.dataset.s || undefined, variant: t.dataset.v || undefined, action: a};
+    if (a === "reject" && !confirm(`Remove ${t.dataset.w}? It will not be learnt again (you can put it back from the list of removed windows).`)) return;
+    if (a === "reject-proposed") c.action = "reject";
+    if (a === "add-variant") c.value = {name: "centred", align: "center"};
+    if (a === "delete-slot") sel.slot = null;
+    return L(0, c);
+  }
+  const row = t.closest("[data-pick]");
+  if (row && !["SELECT", "INPUT", "LABEL"].includes(t.tagName)) { sel.slot = row.dataset.pick; render(); return; }
+  const c = t.closest("[data-win]");
+  if (c && c.dataset.kind !== "rejected") {
+    sel = {window: c.dataset.win, slot: null};
+    if (!(shot && shot.windows.includes(sel.window))) {
+      const on = lay().shots.find(x => x.windows.includes(sel.window));
+      if (on) return pick(on);
+    }
+    render();
+  }
+}
+$("wins").addEventListener("click", e => {
+  if (e.target.id === "relearn" && confirm("Rebuild the windows play learnt from this game's recorded screens? Your changes stay; Undo puts the windows back."))
+    edit("learning", {action: "relearn"});
+});
+for (const id of ["selected", "wins", "fonttable"]) { $(id).addEventListener("change", layoutChange); $(id).addEventListener("click", layoutClick); }
+
+function fontsTab() {
+  const sizes = [...new Set(lay().used.flatMap(w => (w.seen_at || []).map(res)).concat(shot ? [res(shot.size)] : []))];
+  const rows = lay().used.flatMap(w => w.slots.map(s => {
+    const cells = sizes.map(z => {
+      const p = ((lay().at.used[z] || []).find(x => x.name === w.name) || {slots: []}).slots.find(x => x.name === s.name) || {};
+      return `<td>${fontSelect(`data-a="font" data-w="${esc(w.name)}" data-s="${esc(s.name)}" data-size="${z}"`, p.font)} ${by(p.font_by, "font")}
+        <div class="mono muted">glyphs ${p.glyph ?? "—"} · pitch ${p.pitch ?? "—"} px</div></td>`;
+    }).join("");
+    return `<tr><td class="mono">${esc(w.name)} / ${esc(s.name)}${s.kept || w.kept ? ` <span class="kept">kept</span>` : ""}</td>${cells}</tr>`;
+  }));
+  $("fonttable").innerHTML = rows.length ? `<table><tr><th>window / slot</th>${sizes.map(z => `<th>${z}</th>`).join("")}</tr>${rows.join("")}</table>`
+    : `<p class="muted">No window yet.</p>`;
+  const lad = st.fonts.ladder;
+  $("ladder").innerHTML = lad.length ? `<p class="mono">${lad.map(esc).join(" · ")}</p><p class="muted">Changed on the <a href="/settings">settings page</a> (Fonts by glyph height, under Set once).</p>`
+    : `<p class="muted">One font only (no --ladder): set on the <a href="/settings">settings page</a>.</p>`;
+  const sty = st.fonts.style;
+  $("style").innerHTML = !sty ? `<p class="muted">The game is not being played now.</p>` :
+    `<p class="help">How the writer draws each kind of window this session: the font its first screen called for and the
+      spacing it kept. Forgotten at each start; a slot's font kept in the seed wins.</p>
+     <table><tr><th>kind</th><th>glyphs</th><th>font</th><th>spacing</th></tr>
+     ${sty.types.map(t => `<tr><td>${esc(t.kind)}${t.narrow ? " (narrow)" : ""}</td><td>${t.glyph} px</td><td class="mono">${esc(t.font || "")}</td><td>${t.leading ?? "—"}</td></tr>`).join("")}
+     ${Object.entries(sty.slots).map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td>${v.pitch ? `pitch ${v.pitch}` : ""}</td><td class="mono">${esc(v.font || "")}</td><td>${v.leading ?? "—"}</td></tr>`).join("")}</table>`;
+}
+
+// Names agreed before play and not met in play yet are masked (a spoiler): one click shows one,
+// "Show all" every one, until the page is left. A name met in play is shown by itself.
+let revealed = new Set(), showAll = false, namesTimer = null;
+const masked = (lang, t, e) => e.by === "names" && !e.met && !showAll && !revealed.has(lang + "\u0000" + t);
+const SOURCE = {"official": "official localisation", "official-en": "official English localisation", "fan": "fan translation",
+                "romanized": "romanized"};
+
+function namesPane(lang) {
+  const g = st.glossary, n = g.names || {}, all = Object.values(g.terms[lang] || {}).filter(e => e.by === "names");
+  const met = all.filter(e => e.met).length, hidden = all.filter(e => !e.met).length;
+  const when = n.at ? new Date(n.at * 1000).toLocaleString() : "";
+  const status = n.running ? "searching the web…" : n.status === "failed" ? `the last search failed (${esc(n.error || "")})`
+    : n.status === "done" ? `${all.length} name(s) from the web, ${met} met in play${when ? ` · searched ${esc(when)}` : ""}${n.cost ? ` · $${n.cost}` : ""}`
+    : "not searched yet";
+  $("names").innerHTML = `<div class="row"><b>Names agreed before play</b> <span class="muted">${status}</span>
+    ${n.journal ? `<a class="muted" href="/journal/${esc(n.journal)}">journal</a>` : ""}
+    <button id="namesearch" ${n.running || !n.can ? "disabled" : ""} title="${n.can ? "One call with the web, in the background" : "offline"}">${n.status ? "Search again" : "Search now"}</button>
+    ${hidden ? `<button id="namesall">${showAll ? "Mask again" : `Show all (${hidden} masked)`}</button>` : ""}</div>`;
+  $("namesearch").onclick = () => edit("names", {action: "search"});
+  if ($("namesall")) $("namesall").onclick = () => { showAll = !showAll; glossaryTab(); };
+  clearTimeout(namesTimer);
+  if (n.running) namesTimer = setTimeout(load, 10000);
+}
+
+function glossaryTab() {
+  const g = st.glossary, langs = [...new Set([g.target, ...Object.keys(g.terms)])];
+  const lang = $("lang").value || g.target;
+  $("lang").innerHTML = langs.map(l => `<option ${l === lang ? "selected" : ""}>${l}</option>`).join("");
+  namesPane(lang);
+  const q = $("filter").value.trim().toLowerCase();
+  const entries = Object.entries(g.terms[lang] || {}).filter(([t, e]) => !q || (!masked(lang, t, e) &&
+      (t.toLowerCase().includes(q) || (e.translation || "").toLowerCase().includes(q))))
+    .sort((a, b) => (masked(lang, ...a) - masked(lang, ...b)) || (b[1].screens || 0) - (a[1].screens || 0));
+  $("gcount").textContent = `${entries.length} term(s)`;
+  const mine = e => (e.by || "api") !== "api";
+  const who = e => e.by === "names" ? `<span class="by web" title="${esc(SOURCE[e.source] || e.source || "")}">web</span>`
+    : mine(e) ? `<span class="by owner">${esc(e.by === "owner" || e.by === "player" ? "you" : e.by)}</span>` : `<span class="by api">translator</span>`;
+  const src = e => e.by !== "names" ? "" : (e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noreferrer noopener" title="${esc(e.url)}">${esc(SOURCE[e.source] || e.source || "source")}</a>`
+    : `<span class="muted">${esc(SOURCE[e.source] || e.source || "")}</span>`);
+  const row = ([t, e]) => masked(lang, t, e)
+    ? `<tr data-term="${esc(t)}" data-masked="1"><td class="masked" title="Click to show">★★★</td><td class="masked" title="Click to show">★★★</td>
+        <td></td><td>${who(e)} <span class="muted">${esc(e.kind || "")}</span></td><td></td><td></td></tr>`
+    : `<tr data-term="${esc(t)}"><td>${esc(t)}</td>
+      <td><input data-g="translation" value="${esc(e.translation)}"></td><td><input data-g="short" value="${esc(e.short || "")}" style="width:7em"></td>
+      <td>${who(e)} ${e.kind ? `<span class="muted">${esc(e.kind)}</span>` : ""}
+        ${e.confidence != null && e.by !== "owner" && e.by !== "player" ? `<span class="muted">${Math.round(100 * e.confidence)}%</span>` : ""} ${src(e)}</td>
+      <td>${e.screens ?? (e.met ? "met" : "")}</td>
+      <td><label class="kept expert"><input type="checkbox" data-g="keep" ${mine(e) ? "checked" : ""}> kept</label>
+        <button class="danger" data-g="delete" title="Delete: the translator may list it again">✕</button></td></tr>`;
+  $("gloss").innerHTML = `<table><tr><th>term</th><th>translation</th><th>short form</th><th>chosen by</th><th>seen</th><th></th></tr>
+    ${entries.map(row).join("")}
+    <tr><td><input id="newterm" placeholder="term as written in the game"></td><td><input id="newtr" placeholder="translation"></td>
+      <td><input id="newshort" style="width:7em" placeholder="short"></td><td colspan="3"><button id="addterm">Add</button></td></tr></table>`;
+  $("addterm").onclick = () => edit("glossary", {target: lang, term: $("newterm").value, action: "set",
+                                                translation: $("newtr").value, short: $("newshort").value});
+}
+$("lang").onchange = glossaryTab; $("filter").oninput = glossaryTab;
+$("gloss").addEventListener("change", e => {
+  const t = e.target, row = t.closest("[data-term]");
+  if (!row || !t.dataset.g) return;
+  const lang = $("lang").value, term = row.dataset.term;
+  if (t.dataset.g === "keep") return edit("glossary", {target: lang, term, action: "keep", value: t.checked});
+  edit("glossary", {target: lang, term, action: "set", translation: row.querySelector("[data-g=translation]").value,
+                    short: row.querySelector("[data-g=short]").value});
+});
+$("gloss").addEventListener("click", e => {
+  const t = e.target, row = t.closest("[data-term]");
+  if (row && row.dataset.masked && t.classList.contains("masked")) {
+    revealed.add($("lang").value + "\u0000" + row.dataset.term);
+    return glossaryTab();
+  }
+  if (t.dataset.g === "delete" && row && confirm(`Delete ${row.dataset.term}?`))
+    edit("glossary", {target: $("lang").value, term: row.dataset.term, action: "delete"});
+});
+
+// The game's sheet (story.py): a character not met in play yet is masked, an address row until both
+// are met; one click shows one, "Show all" every one, until the page is left.
+let sheetShown = new Set(), sheetAll = false, sheetTimer = null;
+const TONE = ["genre", "era", "register", "humour", "darkness", "notes"];
+const VOICE = ["name", "also", "age", "register", "politeness", "tics", "dialect", "catchphrases", "notes"];
+const byTag = e => e && e.by === "owner" ? `<span class="by owner">you</span>`
+  : e && e.by === "story" ? `<span class="by">play</span>` : e && e.by ? `<span class="by web">web</span>` : "";
+const hiddenChar = (o, c) => !c.met && !sheetAll && !sheetShown.has("c\u0000" + o);
+const hiddenRow = (k, r) => !r.met && !sheetAll && !sheetShown.has("a\u0000" + k);
+const S = (action, change) => edit("sheet", {target: st.sheet.target, action, ...change});
+// The names not met yet (the sheet's characters, the glossary's agreed names) masked in free text
+// too: the tone's notes or a row's reason may name someone met later.
+function unmetNames() {
+  const sh = st.sheet, out = [];
+  for (const [o, c] of Object.entries(sh.characters || {})) if (!c.met) out.push(o, c.name || "", (c.name || "").split(" ")[0]);
+  for (const [t, e] of Object.entries((st.glossary.terms || {})[sh.target] || {})) if (e.by === "names" && !e.met) out.push(t, e.translation || "");
+  const met = new Set(Object.entries(sh.characters || {}).filter(([o, c]) => c.met).flatMap(([o, c]) => [o, c.name, (c.name || "").split(" ")[0]]));
+  return [...new Set(out.filter(n => n && n.length >= 2 && !met.has(n)))].sort((a, b) => b.length - a.length);
+}
+function maskText(text) {
+  if (sheetAll || !text) return text || "";
+  let t = text;
+  for (const n of unmetNames()) t = t.split(n).join("★★★");
+  return t;
+}
+
+function storyTab() {
+  const sh = st.sheet, chars = sh.characters || {}, rows = sh.address || {}, [fam, formal] = sh.words || ["", ""];
+  const hidden = Object.entries(chars).filter(([o, c]) => !c.met).length + Object.entries(rows).filter(([k, r]) => !r.met).length;
+  $("addrwords").textContent = fam ? `${fam} or ${formal}` : "the familiar or the formal “you”";
+  const when = sh.at ? new Date(sh.at * 1000).toLocaleString() : "";
+  const status = sh.running ? "preparing the sheet…" : sh.status === "failed" ? `the last call failed (${esc(sh.error || "")})`
+    : sh.status === "done" ? `${Object.keys(chars).length} character(s), ${Object.values(chars).filter(c => c.met).length} met in play${when ? ` · prepared ${esc(when)}` : ""}${sh.cost ? ` · $${sh.cost}` : ""}`
+    : "not prepared yet";
+  $("sheetstate").innerHTML = `<div class="row"><b>Game sheet</b> <span class="muted">${status}</span>
+    ${sh.journal ? `<a class="muted" href="/journal/${esc(sh.journal)}">journal</a>` : ""}
+    <button id="sheetsearch" ${sh.running || !sh.can ? "disabled" : ""} title="${sh.can ? "One call with the web, in the background" : "offline"}">${sh.status ? "Prepare again" : "Prepare now"}</button>
+    ${hidden ? `<button id="sheetall">${sheetAll ? "Mask again" : `Show all (${hidden} masked)`}</button>` : ""}
+    ${sh.on ? "" : `<span class="muted">· the story context is off in the settings: the sheet is kept, not given to the translator</span>`}</div>`;
+  $("sheetsearch").onclick = () => S("search", {});
+  if ($("sheetall")) $("sheetall").onclick = () => { sheetAll = !sheetAll; storyTab(); };
+  clearTimeout(sheetTimer);
+  if (sh.running) sheetTimer = setTimeout(load, 10000);
+
+  // A text naming someone not met is shown masked, read only: "Show all" to edit it.
+  const tone = sh.tone || {}, nar = sh.narrator || {};
+  const toneHidden = TONE.some(k => maskText(tone[k]) !== (tone[k] || "")), narHidden = maskText(nar.voice) !== (nar.voice || "");
+  $("tone").innerHTML = `<table>${TONE.map(k => `<tr><td>${k}</td><td>${toneHidden ? `<span>${esc(maskText(tone[k]))}</span>`
+      : `<input data-tone="${k}" style="width:100%" value="${esc(tone[k] || "")}">`}</td></tr>`).join("")}</table>
+    <div class="row">${byTag(tone)} ${toneHidden ? `<span class="muted">names not met yet are masked: Show all to edit</span>` : `<button id="savetone">Save</button>`}</div>`;
+  if ($("savetone")) $("savetone").onclick = () => S("tone", Object.fromEntries(TONE.map(k => [k, document.querySelector(`[data-tone=${k}]`).value])));
+  $("narrator").innerHTML = narHidden ? `<p>${esc(maskText(nar.voice))}</p><div class="row">${byTag(nar)} <span class="muted">Show all to edit</span></div>`
+    : `<textarea id="narvoice" rows="2" style="width:100%">${esc(nar.voice || "")}</textarea>
+    <div class="row">${byTag(nar)} <button id="savenar">Save</button></div>`;
+  if ($("savenar")) $("savenar").onclick = () => S("narrator", {voice: $("narvoice").value});
+
+  const name = o => (chars[o] && !hiddenChar(o, chars[o])) ? `${esc(o)} <span class="muted">${esc(chars[o].name || "")}</span>` : chars[o] ? "★★★" : esc(o);
+  const entries = Object.entries(chars).sort((a, b) => (hiddenChar(...a) - hiddenChar(...b)) || ((b[1].met_at || 0) - (a[1].met_at || 0)));
+  $("chars").innerHTML = `<table><tr><th>as written</th>${VOICE.map(k => `<th>${k}</th>`).join("")}<th></th></tr>
+    ${entries.map(([o, c]) => hiddenChar(o, c)
+      ? `<tr data-char="${esc(o)}" data-masked="1"><td class="masked" title="Click to show">★★★</td><td class="masked" colspan="${VOICE.length}" title="Click to show">★★★</td><td>${byTag(c)}</td></tr>`
+      : `<tr data-char="${esc(o)}"><td>${esc(o)}</td>${VOICE.map(k => maskText(c[k]) !== (c[k] || "") && c.met
+          ? `<td class="muted" title="Show all to edit">${esc(maskText(c[k]))}<input type="hidden" data-v="${k}" value="${esc(c[k] || "")}"></td>`
+          : `<td><input data-v="${k}" value="${esc(c[k] || "")}" style="width:${k === "name" ? 8 : 10}em"></td>`).join("")}
+          <td>${byTag(c)} ${c.met ? "" : `<span class="muted">not met</span>`} <button class="danger" data-del="1" title="Delete">✕</button></td></tr>`).join("")}
+    <tr><td><input id="newchar" placeholder="as the game writes it" style="width:8em"></td>${VOICE.map(k => `<td><input data-new="${k}" style="width:${k === "name" ? 8 : 10}em"></td>`).join("")}<td><button id="addchar">Add</button></td></tr></table>`;
+  $("addchar").onclick = () => S("character", {original: $("newchar").value,
+    ...Object.fromEntries(VOICE.map(k => [k, document.querySelector(`[data-new=${k}]`).value]))});
+
+  const form = r => r.form === "familiar" ? fam || "familiar" : formal || "formal";
+  const opts = v => ["familiar", "formal"].map(f => `<option value="${f}" ${f === v ? "selected" : ""}>${esc(f === "familiar" ? fam || f : formal || f)}</option>`).join("");
+  $("address").innerHTML = `<table><tr><th>who</th><th>to whom</th><th>says</th><th>since</th><th>why</th><th></th></tr>
+    ${Object.entries(rows).sort((a, b) => hiddenRow(...a) - hiddenRow(...b)).map(([k, r]) => hiddenRow(k, r)
+      ? `<tr data-row="${esc(k)}" data-masked="1"><td class="masked" colspan="5" title="Click to show">★★★</td><td>${byTag(r)}</td></tr>`
+      : `<tr data-row="${esc(k)}" data-a="${esc(r.a)}" data-b="${esc(r.b)}"><td>${name(r.a)}</td><td>${name(r.b)}</td>
+          <td><select data-form="1">${opts(r.form)}</select>${r.was ? ` <span class="muted">(was ${esc(form({form: r.was}))})</span>` : ""}</td>
+          <td class="muted">${r.since ? `block ${r.since}` : "the start"}</td><td>${maskText(r.why) !== (r.why || "") ? `<span class="muted">${esc(maskText(r.why))}</span><input type="hidden" data-why="1" value="${esc(r.why || "")}">`
+            : `<input data-why="1" value="${esc(r.why || "")}" style="width:16em">`}</td>
+          <td>${byTag(r)} <button class="danger" data-del="1" title="Delete">✕</button></td></tr>`).join("")}
+    <tr><td><input id="newa" placeholder="as written" style="width:7em"></td><td><input id="newb" placeholder="as written" style="width:7em"></td>
+      <td><select id="newform">${opts("familiar")}</select></td><td></td><td><input id="newwhy" placeholder="why" style="width:16em"></td>
+      <td><button id="addrow">Add</button></td></tr></table>`;
+  $("addrow").onclick = () => S("address", {a: $("newa").value, b: $("newb").value, form: $("newform").value, why: $("newwhy").value});
+
+  const story = sh.story || {}, sum = story.summary || {};
+  $("summary").innerHTML = `${sum.text ? `<p style="white-space:pre-wrap;margin:0 0 6px">${esc(sum.text)}</p>` : `<p class="muted">No summary yet: one is written every ${story.every} blocks translated.</p>`}
+    <div class="row"><span class="muted">${story.count || 0} block(s) translated in this language, the last ${story.history || 0} kept to resume after a restart
+      ${sum.upto ? ` · summary up to block ${sum.upto}` : ""}${sum.journal ? ` · <a href="/journal/${esc(sum.journal)}">journal</a>` : ""}</span>
+      ${story.count ? `<button class="danger" id="forgetstory">Forget the story so far</button>` : ""}</div>`;
+  if ($("forgetstory")) $("forgetstory").onclick = () => confirm("Forget the summary and the blocks kept?") && S("forget", {});
+}
+$("chars").addEventListener("click", e => {
+  const row = e.target.closest("[data-char]");
+  if (!row) return;
+  if (row.dataset.masked && e.target.classList.contains("masked")) { sheetShown.add("c\u0000" + row.dataset.char); return storyTab(); }
+  if (e.target.dataset.del && confirm(`Delete ${row.dataset.char}?`)) S("delete", {which: "character", key: row.dataset.char});
+});
+$("chars").addEventListener("change", e => {
+  const row = e.target.closest("[data-char]");
+  if (!row || row.dataset.masked || !e.target.dataset.v) return;
+  S("character", {original: row.dataset.char, ...Object.fromEntries(VOICE.map(k => [k, row.querySelector(`[data-v=${k}]`).value]))});
+});
+$("address").addEventListener("click", e => {
+  const row = e.target.closest("[data-row]");
+  if (!row) return;
+  if (row.dataset.masked && e.target.classList.contains("masked")) { sheetShown.add("a\u0000" + row.dataset.row); return storyTab(); }
+  if (e.target.dataset.del && confirm("Delete this row?")) S("delete", {which: "address", key: row.dataset.row});
+});
+$("address").addEventListener("change", e => {
+  const row = e.target.closest("[data-row]");
+  if (!row || row.dataset.masked || !row.dataset.a) return;
+  S("address", {a: row.dataset.a, b: row.dataset.b, form: row.querySelector("[data-form]").value, why: row.querySelector("[data-why]").value});
+});
+
+function rhythmTab() {
+  const r = st.rhythm, k = r.kept || {}, pauses = k.pauses || [], top = Math.max(1, ...pauses, k.wait || 0);
+  const mine = k.by === "owner", wait = k.wait;
+  $("rhythm").innerHTML = `
+    <div class="bars">${pauses.map(p => `<i style="height:${Math.round(66 * p / top)}px" title="${p} s"></i>`).join("")}
+      ${wait != null ? `<div class="wait" style="bottom:${Math.round(66 * wait / top)}px" title="wait ${wait} s"></div>` : ""}</div>
+    <p class="muted">${pauses.length} text(s) measured: each bar is the longest pause inside one text (newest at the right); the dashed line is the wait.</p>
+    <div class="row">wait <input type="number" id="wait" step="0.05" min="0.05" max="5" value="${wait ?? ""}"> s
+      ${mine ? `<span class="by owner">you</span> <span class="muted">(used as it is; the pauses are not used)</span>`
+             : `<span class="by">play</span> <span class="muted">${r.learnt == null ? `measured once ${r.few} texts are seen; until then the setting's ${r.floor ?? "?"} s` : `measured from the pauses (at most ${r.most} s), plus a look`}</span>`}
+      <button id="setwait">Use this wait</button>
+      ${mine ? `<button id="learnt">Give it back to play</button>` : ""}
+      <button class="danger" id="forget">Forget the pauses</button></div>`;
+  $("setwait").onclick = () => edit("rhythm", {action: "set", wait: $("wait").value});
+  if (mine) $("learnt").onclick = () => edit("rhythm", {action: "learnt"});
+  $("forget").onclick = () => confirm("Forget the pauses measured for this game?") && edit("rhythm", {action: "forget"});
+}
+
+function gameTab() {
+  const i = st.identity || {};
+  const how = {crc: "the dump's checksum (sure)", serial: "the disc's serial", name: "the file's name", label: "RetroArch's label"}[i.how] || i.how || "";
+  $("identity").innerHTML = st.identity ? `<table>
+      <tr><td>title</td><td><b>${esc(i.title)}</b></td></tr><tr><td>system</td><td>${esc(i.system)}</td></tr>
+      <tr><td>recognised by</td><td>${esc(how)} ${i.confidence != null ? `<span class="muted">(${Math.round(100 * i.confidence)}% sure)</span>` : ""}</td></tr>
+      <tr><td>dump</td><td class="mono">${esc(i.dump || "")} ${i.crc ? `· crc ${esc(i.crc)}` : ""} ${i.serial ? `· ${esc(i.serial)}` : ""}</td></tr>
+      ${i.family ? `<tr><td>other regions</td><td>${esc(i.family)}</td></tr>` : ""}
+      ${i.translated ? `<tr><td>fan translation</td><td>${esc(i.translated)}</td></tr>` : ""}
+      <tr><td>seed</td><td class="mono">${esc(st.game.id)}</td></tr>
+      <tr><td>RetroArch labels</td><td class="mono">${st.game.labels.map(esc).join("<br>")}</td></tr></table>`
+    : `<p class="muted">Not identified: kept under its RetroArch label (<span class="mono">${st.game.labels.map(esc).join(", ")}</span>) until the wrapper core names its dump.</p>`;
+  if (document.activeElement !== $("notes")) $("notes").value = st.notes;
+  if (document.activeElement !== $("opens")) $("opens").value = st.opens;
+  $("files").innerHTML = `<table><tr><th>file</th><th>size</th><th></th></tr>${st.files.map(f => `<tr><td class="mono">${esc(f.name)}</td><td>${f.kb} KB</td>
+      <td class="muted">${f.entries != null ? `${f.entries} translation(s)` : FILES[f.name] || ""}</td></tr>`).join("")}</table>
+    ${st.old ? `<p class="muted">old/: files of another label of the game, kept aside.</p>` : ""}`;
+}
+const FILES = {"game.json": "identity, notes, glossary", "templates.json": "layouts and rhythm",
+  "templates.screens.json": "what the layouts are learnt from", "templates.proposed.json": "layouts waiting for your yes",
+  "glyphs.pkl": "the game's glyph table (local reading)"};
+$("savegame").onclick = () => edit("game", {notes: $("notes").value, opens: $("opens").value});
+
+function learningTab() {
+  const l = st.learning;
+  $("learning").innerHTML = `<table>
+    <tr><td>screens with text seen</td><td>${l.count}</td></tr>
+    <tr><td>kept to learn from</td><td>${l.kept} (the last ${l.every}) at ${l.sizes.join(", ") || "—"}</td></tr>
+    <tr><td>boxes found per screen</td><td>${l.boxes}</td></tr>
+    <tr><td>windows</td><td>${lay().used.length} in use, ${lay().proposed.length} proposed, ${lay().rejected.length} removed</td></tr></table>
+    ${l.notices.length ? `<p>Put in use on their own this session: ${l.notices.map(n => `<span class="mono">${esc(n.window)}</span> (${esc(n.added)})`).join(", ")}</p>` : ""}
+    <p class="muted">Learning starts again from the next screen if forgotten; the windows in use stay.</p>
+    <button class="danger" id="forgetlearn" ${l.count ? "" : "disabled"}>Forget what was learnt from</button>`;
+  $("forgetlearn").onclick = () => confirm("Forget the screens the layouts are learnt from?") && edit("learning", {action: "forget"});
+}
+
+function historyTab() {
+  const h = st.history;
+  $("history").innerHTML = h.length ? `<table><tr><th>when</th><th>file</th><th>change</th></tr>${h.map((e, i) =>
+      `<tr><td class="mono">${esc(e.time.replace("T", " "))}</td><td class="mono">${esc(e.file)}</td><td>${esc(e.what)}${i === 0 ? " <span class='muted'>(Undo takes this one back)</span>" : ""}</td></tr>`).join("")}</table>`
+    : `<p class="muted">No change of yours yet.</p>`;
+  $("undo").disabled = !h.length;
+  $("undo").textContent = h.length ? `Undo: ${h[0].what}` : "Undo my last change";
+}
+$("undo").onclick = () => edit("undo", {});
+
+function render() { draw(); selectedPanel(); windowsPanel(); fontsTab(); }
+function pick(x) {
+  shot = x; shown = null;
+  img = new Image(); img.onload = draw; img.src = `/seed/shot/${x.id}.png`;
+  for (const el of document.querySelectorAll("#strip img")) el.classList.toggle("on", el.dataset.id === x.id);
+  render();
+  drawPreview();
+}
+async function load() {
+  st = await (await fetch(`/seed/state.json?game=${encodeURIComponent(game)}`)).json();
+  $("gamepick").innerHTML = (st.games || []).map(g => `<option value="${esc(g.id)}" ${st.game && g.id === st.game.id ? "selected" : ""}>${esc(g.title)} (${esc(g.system)})${g.playing ? " — played now" : ""}${g.windows ? ` · ${g.windows} window(s)` : ""}</option>`).join("");
+  if (st.error) { $("folder").textContent = st.error; return; }
+  game = st.game.id;
+  history.replaceState(null, "", `?game=${encodeURIComponent(game)}`);
+  $("folder").textContent = st.game.id;
+  const strip = $("strip"), ids = lay().shots.map(x => x.id).join();
+  if (strip.dataset.ids !== ids) {
+    strip.dataset.ids = ids;
+    strip.innerHTML = lay().shots.map(x => `<img loading="lazy" data-id="${esc(x.id)}" src="/seed/shot/${esc(x.id)}.png" title="${esc(x.id)}: ${esc(x.windows.join(", ") || "no window")}">`).join("");
+    for (const el of strip.querySelectorAll("img")) el.onclick = () => pick(lay().shots.find(x => x.id === el.dataset.id));
+  }
+  if (sel.window && !lay().used.concat(lay().proposed).some(w => w.name === sel.window)) sel = {window: null, slot: null};
+  const same = shot && lay().shots.find(x => x.id === shot.id);
+  if (same) { shot = same; render(); } else if (lay().shots.length) pick(lay().shots[0]); else { shot = null; render(); }
+  glossaryTab(); storyTab(); rhythmTab(); gameTab(); learningTab(); historyTab();
+}
+$("gamepick").onchange = () => { game = $("gamepick").value; shot = null; sel = {window: null, slot: null}; $("lang").value = ""; load(); };
+for (const b of document.querySelectorAll("#tabs button")) b.onclick = () => {
+  for (const x of document.querySelectorAll("#tabs button")) x.classList.toggle("on", x === b);
+  for (const t of document.querySelectorAll(".tab")) t.classList.toggle("on", t.id === "tab-" + b.dataset.tab);
+  if (b.dataset.tab === "layouts") draw();
+};
+window.addEventListener("resize", draw);
+window.addEventListener("expert", () => {
+  const on = document.querySelector("#tabs button.on");
+  if (!App.expert() && on.classList.contains("expert")) document.querySelector('#tabs button[data-tab="layouts"]').click();
+  if (!App.expert()) setMode("select");
+  if (st && !st.error) render();
+});
+load();
+</script>
+</body>
+</html>

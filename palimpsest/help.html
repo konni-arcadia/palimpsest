@@ -1,0 +1,197 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palimpsest help</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js"></script>
+<style>
+  main { max-width: 1000px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: middle; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; border-top: 0; }
+  kbd { font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--soft); white-space: nowrap; }
+  .button { font-size: 18px; font-weight: 700; }
+  .modes li { margin: 4px 0; }
+  .modes li.on { font-weight: 600; }
+  .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px 16px; }
+  .icon { display: flex; gap: 12px; align-items: center; min-width: 0; }
+  .icon .tile { flex: none; width: 76px; height: 64px; display: flex; align-items: center; justify-content: center;
+                background: #000; border-radius: 6px; overflow: hidden; }
+  .errors { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+  .errors .tile { background: #000; border-radius: 6px; padding: 8px; display: flex; }
+  .icon canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+  .icon .name { font-weight: 600; }
+  .icon .what { font-size: 13px; color: var(--muted); }
+  @media (max-width: 600px) { td, th { padding: 5px 4px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h2>Your button</h2>
+    <div id="button">…</div>
+  </div>
+
+  <div class="card">
+    <h2>Gestures</h2>
+    <table>
+      <tr><th>Do</th><th>Gamepad</th><th>Keyboard</th><th>What it does</th></tr>
+      <tr><td>Tap</td><td><kbd class="pb">R3</kbd></td><td><kbd>F12</kbd></td><td>Translate the screen now; on a translation shown, hide it</td></tr>
+      <tr><td>Hold</td><td><kbd class="pb">R3</kbd></td><td><kbd>F12</kbd></td><td>Show the original while held</td></tr>
+      <tr><td>Double tap</td><td><kbd class="pb">R3</kbd> <kbd class="pb">R3</kbd></td><td><kbd>F12</kbd> <kbd>F12</kbd></td><td>Automatic mode on or off</td></tr>
+      <tr><td>Tap while paused</td><td><kbd class="pb">R3</kbd></td><td><kbd>F12</kbd></td><td>Resume when the game waited for you to read</td></tr>
+      <tr><td>Translate now</td><td></td><td><kbd>Shift</kbd>+<kbd>F12</kbd></td><td>Even in automatic mode, whatever it waits for</td></tr>
+      <tr><td>Voice subtitles</td><td><kbd class="pb">R3</kbd> + <kbd>Left</kbd> or <kbd>Y</kbd></td><td><kbd>Shift</kbd>+<kbd>F10</kbd></td><td>Subtitles for what the game says aloud, on or off (experimental; needs the voice service)</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Chords: hold the button, press another</h2>
+    <table>
+      <tr><th>Press</th><th>What it does</th></tr>
+      <tr><td><kbd class="pb">R3</kbd> + <kbd>Up</kbd> or <kbd>X</kbd></td><td>Translate again, differently (one API call)</td></tr>
+      <tr><td><kbd class="pb">R3</kbd> + <kbd>Down</kbd> or <kbd>B</kbd></td><td>Mark the translation bad: hidden, never reused (listed in the seed's history)</td></tr>
+      <tr><td><kbd class="pb">R3</kbd> + <kbd>L</kbd> or <kbd>R</kbd></td><td>Pause or resume the game</td></tr>
+      <tr><td><kbd class="pb">R3</kbd> + <kbd>Left</kbd> or <kbd>Y</kbd></td><td>Voice subtitles on or off</td></tr>
+      <tr><td><kbd class="pb">R3</kbd> + <kbd>Right</kbd> or <kbd>A</kbd></td><td class="muted">Kept for later</td></tr>
+    </table>
+    <p class="small muted">The game never sees the button, nor a button pressed while it is held. D-pad and face buttons do the same, for either thumb. Chords have no keyboard keys.</p>
+  </div>
+
+  <div class="card">
+    <h2>Pause</h2>
+    <ul class="modes" id="modes">
+      <li data-mode="manual"><b>manual</b>: only the chord pauses the game (the chord works in every mode).</li>
+      <li data-mode="text"><b>text</b>: new dialogue pauses the game until you have had time to read it; tap to go on sooner.</li>
+      <li data-mode="wait"><b>wait</b>: the game waits while a translation is being made.</li>
+      <li data-mode="off"><b>off</b>: as manual.</li>
+    </ul>
+    <p class="small muted">Set on the <a href="/settings">Settings</a> page (Modes, "Pause the game"). <span id="mode"></span></p>
+  </div>
+
+  <div class="card">
+    <h2>In-game indicator</h2>
+    <p class="small muted">A small scroll at the top right of the game (another corner when the translation covers it), drawn by the game's core.</p>
+    <div class="icons" id="icons"></div>
+    <div class="errors" id="errors"><span class="small muted">Errors, with a word in your language:</span></div>
+    <p class="small muted" id="icons-error" hidden>The icons could not be loaded.</p>
+  </div>
+</main>
+<script>
+// What each indicator state means, by its id in /indicator.json (core/export_icons.py
+// draws them with the core's own code).
+const STATES = [
+  ["auto_on", "Automatic mode on", "The scroll unrolls."],
+  ["auto", "Automatic mode", "The scroll stays open while it watches."],
+  ["watch", "Text seen", "A blinking dot: waiting for the text to finish."],
+  ["writing", "Translating", "The quill writes."],
+  ["flight_1", "One being asked", "A drop of ink beside the scroll per translation being asked."],
+  ["flight_3", "Three at once", "Screens that came meanwhile are asked at the same time."],
+  ["flight_10", "More than three", "A gauge, full at 16 (the Translations at once setting)."],
+  ["seal_memory", "From the memory", "Gold seal: seen before, free."],
+  ["seal_local", "Local model", "Green seal: translated on your machine."],
+  ["seal_api", "API", "Blue seal: one paid call."],
+  ["seal_offline", "Offline", "Grey seal: the reading, not translated."],
+  ["nothing", "Nothing to translate", "The quill taps a blank page."],
+  ["retranslate", "Translate again", "The ink is scraped off (chord)."],
+  ["bad", "Marked bad", "A red cross (chord)."],
+  ["paused", "Paused", "A red ribbon: the game waits."],
+  ["warn_wait", "Too many requests", "Hourglass: wait a moment."],
+  ["warn_budget", "Call limit reached", "Inkwell: no more API calls this run."],
+  ["err_key", "No API key"], ["err_net", "Network"], ["err_slow", "Too slow"], ["err_busy", "Service busy"],
+  ["err_fail", "Failed"], ["err_voice", "Voice", "The spoken translation failed (TTS service)."],
+  ["auto_off", "Automatic mode off", "The scroll rolls up and goes."],
+  ["gone", "Server stopped", "Grey scroll: Palimpsest is not answering, or was not started."],
+  ["voice_on", "Voice subtitles on", "A speech bubble pops up (Shift+F10, or the button with Left or Y)."],
+  ["voice", "Voice subtitles", "The bubble stays while what the game says is subtitled."],
+  ["voice_auto", "Voice subtitles, automatic mode", "The bubble at the scroll's foot."],
+  ["voice_off", "Voice subtitles off", "The bubble crossed out for two seconds."],
+];
+const SCALE = 4;
+const TILE = 76;  // a tile's width in pixels: a wider state (the drops beside the scroll) is drawn smaller
+const scale = s => Math.max(1, Math.min(SCALE, Math.floor(TILE / s.w)));
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function frames(s) {
+  return s.frames.map(f => {
+    const bytes = Uint8ClampedArray.from(atob(f.px), c => c.charCodeAt(0));
+    return {d: f.d, img: new ImageData(bytes, s.w, s.h)};
+  });
+}
+
+async function icons() {
+  let data;
+  try { data = await (await fetch("/indicator.json")).json(); }
+  catch (e) { document.getElementById("icons-error").hidden = false; return; }
+  const list = [];
+  const shown = STATES.filter(([id]) => data.states[id]);
+  // Errors carry their word: drawn at half the scale, side by side, the word says what they are.
+  document.getElementById("icons").innerHTML = shown.filter(([id]) => !id.startsWith("err_")).map(([id, name, what]) => {
+    const s = data.states[id];
+    return `<div class="icon"><div class="tile"><canvas id="ic-${id}" width="${s.w * scale(s)}" height="${s.h * scale(s)}"
+      role="img" aria-label="${esc(name)}"></canvas></div><div><div class="name">${esc(name)}</div><div class="what">${esc(what)}</div></div></div>`;
+  }).join("");
+  document.getElementById("errors").insertAdjacentHTML("beforeend", shown.filter(([id]) => id.startsWith("err_")).map(([id, name]) => {
+    const s = data.states[id];
+    return `<div class="tile"><canvas id="ic-${id}" width="${s.w * SCALE / 2}" height="${s.h * SCALE / 2}" role="img" aria-label="${esc(name)}"></canvas></div>`;
+  }).join(""));
+  for (const [id] of STATES) {
+    const s = data.states[id];
+    if (!s) continue;
+    const canvas = document.getElementById(`ic-${id}`), ctx = canvas.getContext("2d");
+    const small = new OffscreenCanvas(s.w, s.h), sctx = small.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    const fs = frames(s);
+    const total = fs.reduce((n, f) => n + f.d, 0);
+    list.push({ctx, small, sctx, fs, total, last: -1});
+  }
+  const draw = (item, i) => {
+    if (item.last === i) return;
+    item.last = i;
+    item.sctx.clearRect(0, 0, item.small.width, item.small.height);
+    item.sctx.putImageData(item.fs[i].img, 0, 0);
+    item.ctx.clearRect(0, 0, item.ctx.canvas.width, item.ctx.canvas.height);
+    item.ctx.drawImage(item.small, 0, 0, item.ctx.canvas.width, item.ctx.canvas.height);
+  };
+  // A state is shown as it plays in the game, then held a second on its last frame, and again.
+  const tick = t => {
+    const frame = Math.floor(t * data.fps / 1000);
+    for (const item of list) {
+      let at = frame % (item.total + data.fps), i = 0;
+      while (i < item.fs.length - 1 && at >= item.fs[i].d) { at -= item.fs[i].d; i++; }
+      draw(item, i);
+    }
+    requestAnimationFrame(tick);
+  };
+  if (still) for (const item of list) draw(item, item.fs.length - 1);
+  else requestAnimationFrame(tick);
+}
+
+const NAMES = {R3: "R3 (the right stick pressed in)", L3: "L3 (the left stick pressed in)", R2: "R2", L2: "L2",
+               R: "R1", L: "L1", "Select+R3": "Select + R3 held together"};
+
+async function status() {
+  let s = {};
+  try { s = await (await fetch("/status.json")).json(); } catch (e) {}
+  const pad = s.pad || {};
+  const b = pad.button;
+  document.getElementById("button").innerHTML = b && b !== "none"
+    ? `<span class="button">${esc(NAMES[b] || b)}</span>${b !== "R3" ? ` <span class="small muted">— this game uses R3, so its first free button is used instead.</span>` : ""}`
+    : b === "none" ? `<span class="button">None</span> <span class="small muted">— the button is switched off (PALIMPSEST_PAD_BUTTON=none).</span>`
+    : `<span class="button">R3</span> <span class="small muted">(the right stick pressed in) by default. If a game uses R3, L3, R2, L2 or Select+R3 takes its place: shown here once a game runs.</span>`;
+  if (b && b !== "none" && b !== "R3")
+    for (const k of document.querySelectorAll("kbd.pb")) k.textContent = b === "Select+R3" ? "Select+R3" : (b === "R" ? "R1" : b === "L" ? "L1" : b);
+  for (const li of document.querySelectorAll("#modes li")) li.classList.toggle("on", li.dataset.mode === pad.pause);
+  document.getElementById("mode").textContent = pad.pause ? `Now: ${pad.pause}.` : "";
+}
+
+icons();
+status();
+</script>
+</body>
+</html>

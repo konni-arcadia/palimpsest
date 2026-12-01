@@ -1,0 +1,5 @@
+# Fonts are kept with Git LFS (fonts/README.md)
+fonts/*.ttf filter=lfs diff=lfs merge=lfs -text
+fonts/*.otf filter=lfs diff=lfs merge=lfs -text
+# Windows launchers keep Windows line ends
+*.bat text eol=crlf
