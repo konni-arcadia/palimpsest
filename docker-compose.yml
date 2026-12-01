@@ -1,7 +1,10 @@
 # The Palimpsest server in a container:
 #
-#   docker compose up -d --build
+#   docker compose up -d                         # the published image (built here if it cannot be pulled)
+#   docker compose up -d --build                 # built here from this folder
 #   docker compose logs server | grep Token      # the token the core needs, the first time
+#
+# PALIMPSEST_VERSION picks the published image's version (latest by default, 0.1.1 to pin one).
 #
 # The port is published on this machine only. To reach it from another machine, set
 # PALIMPSEST_BIND=0.0.0.0 (and PALIMPSEST_ALLOW to the networks that may call, below) in .env or
@@ -9,7 +12,7 @@
 services:
   server:
     build: .
-    image: palimpsest-server
+    image: ghcr.io/konni-arcadia/palimpsest:${PALIMPSEST_VERSION:-latest}
     restart: unless-stopped
     ports:
       - "${PALIMPSEST_BIND:-127.0.0.1}:${PALIMPSEST_PORT:-4406}:${PALIMPSEST_PORT:-4406}"

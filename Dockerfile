@@ -4,6 +4,8 @@
 #   docker build -t palimpsest-server .
 #   docker run --rm -p 127.0.0.1:4406:4406 -v palimpsest-data:/app/data palimpsest-server
 #
+# Each release publishes it built, for linux/amd64 and linux/arm64: ghcr.io/konni-arcadia/palimpsest.
+#
 # Nothing secret is in the image: the API key, the subscription token and the server's token are
 # set from the settings page (written to /app/data/.env, on the volume) or given to the container
 # as environment variables. The models (the text finder's, the reader's) are fetched on the first

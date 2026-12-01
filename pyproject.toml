@@ -26,10 +26,12 @@ dependencies = [
 [tool.uv]
 # Not a package to build and install: only its dependencies.
 package = false
-# The machines the lock must resolve for: the Mac, the Linux and the Windows bench hosts.
+# The machines the lock must resolve for: the Mac, the Linux and the Windows bench hosts, and
+# the Docker image on ARM (a Mac's Docker, the published image's arm64 half).
 environments = [
     "sys_platform == 'darwin' and platform_machine == 'arm64'",
     "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'linux' and platform_machine == 'aarch64'",
     "sys_platform == 'win32' and platform_machine == 'AMD64'",
 ]
 # What the direct dependencies bring with them, held at the versions the Mac's environment had

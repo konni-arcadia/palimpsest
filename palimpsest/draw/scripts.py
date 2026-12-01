@@ -304,7 +304,8 @@ class Fallback(ImageFont.FreeTypeFont):
             return ascent, descent
         shaper = self.shapers.get(id(f))
         box = shaper.bbox(mine) if shaper else f.getbbox(mine, anchor="ls")
-        return min(ascent, max(0, -box[1])), min(descent, max(0, box[3]))
+        # Whole pixels, outward: a shaped glyph's offset is a fraction of one.
+        return min(ascent, max(0, math.ceil(-box[1]))), min(descent, max(0, math.ceil(box[3])))
 
     def runs(self, text):
         """(text, font) runs of the display form of `text`; a space or a character no font has

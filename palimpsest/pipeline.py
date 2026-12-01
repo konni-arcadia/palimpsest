@@ -2512,19 +2512,26 @@ class Pipeline:
             if not slot:
                 continue
             # The strip runs from the first line's ink to the last one's, so that centring it
-            # centres the text on the line.
-            strip = Image.new("RGBA", (length + 2 * MARGIN, (len(slot) - 1) * lead + self.writer.bottom(ft) - top + 2),
-                              (0, 0, 0, 0))
+            # centres the text on the line: from the top of a capital to the bottom of a
+            # descender. Marks drawn higher (Thai tone marks, the Devanagari vowel signs over
+            # the headline, a Vietnamese accent over another) or lower widen it by their rows,
+            # `up` and `down`, which the centring leaves out: the text stays where it was.
+            core = (len(slot) - 1) * lead + self.writer.bottom(ft) - top + 2
+            up = max(0, top - self.writer.top(ft, [(slot[0], 0)]))
+            down = max(0, self.writer.bottom(ft, [(slot[-1], 0)]) - self.writer.bottom(ft))
+            strip = Image.new("RGBA", (length + 2 * MARGIN, core + up + down), (0, 0, 0, 0))
             d = ImageDraw.Draw(strip)
             d.fontmode = "1"
             for n, t in enumerate(slot):
                 tx = round((strip.width - d.textlength(t, font=ft)) / 2)
-                d.text((tx + 1, n * lead - top + 1), t, font=ft, fill=(0, 0, 0, 255))
-                d.text((tx, n * lead - top), t, font=ft, fill=colour + (255,))
-            if e["h"] > e["w"]:
-                strip = strip.rotate(-90, expand=True)
+                d.text((tx + 1, up + n * lead - top + 1), t, font=ft, fill=(0, 0, 0, 255))
+                d.text((tx, up + n * lead - top), t, font=ft, fill=colour + (255,))
             cx, cy = x + e["w"] / 2, y + e["h"] / 2
-            at = (round(cx - strip.width / 2), round(cy - strip.height / 2))
+            if e["h"] > e["w"]:  # turned a quarter clockwise: the rows above go to the right
+                strip = strip.rotate(-90, expand=True)
+                at = (round(cx - core / 2) - down, round(cy - strip.height / 2))
+            else:
+                at = (round(cx - strip.width / 2), round(cy - core / 2) - up)
             out.paste(strip, at, strip)
             rects[-1] = (max(0, at[0]), max(0, at[1]), min(w, at[0] + strip.width), min(h, at[1] + strip.height))
             ink = strip.getchannel("A").getbbox()

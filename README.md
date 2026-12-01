@@ -81,12 +81,15 @@ inside by itself.
 
 ### With Docker instead
 
-If you already use Docker, the server can run in a container (step 3):
+If you already use Docker, the server can run in a container (step 3). Each release publishes
+its image, `ghcr.io/konni-arcadia/palimpsest` (Intel and ARM). From the release's folder:
 
 ```sh
-docker compose up -d --build
+docker compose up -d                                 # pulls the image (add --build to build it here)
 docker compose exec server cat /app/data/token      # the token the core needs
 ```
+
+`PALIMPSEST_VERSION=0.1.1` in `.env` pins a version; without it, the latest is used.
 
 Then write a file `palimpsest.cfg` in RetroArch's system folder with two lines,
 `server=http://127.0.0.1:4406` and `token=<the token>`, and run `python3 core/make_info.py` once
