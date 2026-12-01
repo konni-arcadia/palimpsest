@@ -4,24 +4,19 @@
     python -m unittest discover -s tests -t tests -p test_local_fell.py   (from the repository's top)
 """
 
-import socket
 import unittest
+import urllib.error
+from unittest import mock
 
 from palimpsest import local
 
 
-def closed_port():
-    """A port on this machine nothing listens on."""
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
 class Fell(unittest.TestCase):
     def test_an_unreachable_server_is_told_once(self):
-        t = local.Translator(f"http://127.0.0.1:{closed_port()}", "English", "")
+        t = local.Translator("http://127.0.0.1:9", "English", "")
         self.assertIsNone(t.fallen())
-        with self.assertRaises(local.Down):
+        refused = urllib.error.URLError(ConnectionRefusedError(61, "Connection refused"))
+        with mock.patch("urllib.request.urlopen", side_effect=refused), self.assertRaises(local.Down):
             t.ask([{"role": "user", "content": "x"}])
         self.assertFalse(t.up())
         self.assertEqual(t.fallen(), "unreachable")

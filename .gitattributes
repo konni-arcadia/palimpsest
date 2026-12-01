@@ -1,3 +1,5 @@
+# Text files keep LF line ends on every system (the pages are compared byte for byte)
+* text=auto eol=lf
 # Fonts are kept with Git LFS (fonts/README.md)
 fonts/*.ttf filter=lfs diff=lfs merge=lfs -text
 fonts/*.otf filter=lfs diff=lfs merge=lfs -text

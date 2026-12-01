@@ -17,7 +17,7 @@ jobs:
         include:
           - os: ubuntu-latest
             system: linux-x86_64
-          - os: macos-14
+          - os: macos-latest
             system: macos-arm64
           - os: windows-latest
             system: windows-x86_64
@@ -47,4 +47,6 @@ jobs:
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" dist/*.zip --repo "${{ github.repository }}" --title "Palimpsest ${{ github.ref_name }}" --notes "Pre-release. Install: see the README." --prerelease
+        run: |
+          gh release create "${{ github.ref_name }}" dist/*.zip --repo "${{ github.repository }}" \
+            --title "Palimpsest ${{ github.ref_name }}" --notes "Pre-release. Install: see the README." --prerelease
