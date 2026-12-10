@@ -356,15 +356,22 @@ OPTIONS = {
         "changed ones morph into their new words (with --morph), new ones appear. One more call "
         "per line added (none when the memory knows the whole text), and a look every "
         "--probe-every while a translation is shown. Ticked: only the first lines are translated.")),
-    "pause": dict(level="experimental", label="Pause the game", section="Modes",
+    "pause": dict(level="common", label="Pause the game", section="Modes",
                   apply=lambda h, v: h.pause is not None and h.pause.set_mode(v),
                   when=lambda a: None if a.in_frame else "only with --in-frame", text=(
         "The wrapper core pauses the game itself (the last frame shown with the translation, the "
         "sound faded out): off, the server never pauses it; manual, only the gamepad's chord (the "
-        "Palimpsest button held, then L or R) does, as in every mode; text, automatic mode pauses "
+        "Palimpsest button held, then L or R) does, as in every mode, and any button of the game resumes it; text, automatic mode pauses "
         "it as new dialogue in a learnt window is translated and resumes it once the translation "
-        "has been read (a tap resumes it sooner); wait, the game is paused while a translation is "
+        "has been read (a tap, or any button of the game, resumes it sooner); wait, the game is paused while a translation is "
         "being made. Changes at once.")),
+    "pause_sound": dict(level="standard", label="Sound while paused", section="Modes",
+                        apply=lambda h, v: h.pause is not None and h.pause.set_sound(v),
+                        when=lambda a: None if a.in_frame else "only with --in-frame", text=(
+        "What a game paused by Palimpsest sounds like: cloud, its last second of sound held as a "
+        "muffled granular cloud that comes in and goes out softly; silence, muted. RetroArch's core "
+        "options (Palimpsest: sound while paused) can choose silence too; either one silences it. "
+        "Changes at the next pause.")),
     "retroarch_auto": dict(level="developer", label="Ask RetroArch for frames", section="Modes", when=lambda a: None if a.auto else "only with --auto", text=(
         "Automatic mode asks RetroArch for frames instead of looking at the wrapper core's ring: "
         "each request stops the game for 40 to 80 ms. For comparison only.")),

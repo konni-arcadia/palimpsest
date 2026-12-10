@@ -62,7 +62,7 @@ OPT_API void wrapper_option_add(const char *key, const char *desc, const char *i
 OPT_API void wrapper_declare_options(void) {
     wrapper_opt_n = 0;
 #ifdef WRAPPER_EXTRA_OPTIONS
-    WRAPPER_EXTRA_OPTIONS();  /* the network's (net.h), defined by palimpsest_core.c */
+    WRAPPER_EXTRA_OPTIONS();  /* the network's (net.h) and the pause's (pad.h), defined by palimpsest_core.c */
 #endif
 }
 

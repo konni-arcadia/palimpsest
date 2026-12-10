@@ -44,7 +44,7 @@
       <tr><td>Tap</td><td><kbd class="pb">R3</kbd></td><td><kbd>F12</kbd></td><td>Translate the screen now; on a translation shown, hide it</td></tr>
       <tr><td>Hold</td><td><kbd class="pb">R3</kbd></td><td><kbd>F12</kbd></td><td>Show the original while held</td></tr>
       <tr><td>Double tap</td><td><kbd class="pb">R3</kbd> <kbd class="pb">R3</kbd></td><td><kbd>F12</kbd> <kbd>F12</kbd></td><td>Automatic mode on or off</td></tr>
-      <tr><td>Tap while paused</td><td><kbd class="pb">R3</kbd></td><td><kbd>F12</kbd></td><td>Resume when the game waited for you to read</td></tr>
+      <tr><td>Tap while paused</td><td><kbd class="pb">R3</kbd></td><td><kbd>F12</kbd></td><td>Resume when the game waited for you to read (any button of the game does too)</td></tr>
       <tr><td>Translate now</td><td></td><td><kbd>Shift</kbd>+<kbd>F12</kbd></td><td>Even in automatic mode, whatever it waits for</td></tr>
       <tr><td>Voice subtitles</td><td><kbd class="pb">R3</kbd> + <kbd>Left</kbd> or <kbd>Y</kbd></td><td><kbd>Shift</kbd>+<kbd>F10</kbd></td><td>Subtitles for what the game says aloud, on or off (experimental; needs the voice service)</td></tr>
     </table>
@@ -56,8 +56,9 @@
       <tr><th>Press</th><th>What it does</th></tr>
       <tr><td><kbd class="pb">R3</kbd> + <kbd>Up</kbd> or <kbd>X</kbd></td><td>Translate again, differently (one API call)</td></tr>
       <tr><td><kbd class="pb">R3</kbd> + <kbd>Down</kbd> or <kbd>B</kbd></td><td>Mark the translation bad: hidden, never reused (listed in the seed's history)</td></tr>
-      <tr><td><kbd class="pb">R3</kbd> + <kbd>L</kbd> or <kbd>R</kbd></td><td>Pause or resume the game</td></tr>
+      <tr><td><kbd class="pb">R3</kbd> + <kbd>L</kbd> or <kbd>R</kbd></td><td>Pause or resume the game; any button of the game resumes it too (that press does not reach the game)</td></tr>
       <tr><td><kbd class="pb">R3</kbd> + <kbd>Left</kbd> or <kbd>Y</kbd></td><td>Voice subtitles on or off</td></tr>
+      <tr><td><kbd class="pb">R3</kbd> + <kbd>Select</kbd> (keyboard: <kbd>Shift</kbd>+<kbd>F11</kbd>)</td><td>This cheat sheet in the game: the shortcuts, then the icons; again for the next page, a tap to close. The game waits meanwhile.</td></tr>
       <tr><td><kbd class="pb">R3</kbd> + <kbd>Right</kbd> or <kbd>A</kbd></td><td class="muted">Kept for later</td></tr>
     </table>
     <p class="small muted">The game never sees the button, nor a button pressed while it is held. D-pad and face buttons do the same, for either thumb. Chords have no keyboard keys.</p>
@@ -71,6 +72,8 @@
       <li data-mode="wait"><b>wait</b>: the game waits while a translation is being made.</li>
       <li data-mode="off"><b>off</b>: as manual.</li>
     </ul>
+    <p>While paused, the game's last second of sound is held as a soft, muffled cloud; "Sound while
+      paused" on the Settings page, or the core option in RetroArch, makes it silent instead.</p>
     <p class="small muted">Set on the <a href="/settings">Settings</a> page (Modes, "Pause the game"). <span id="mode"></span></p>
   </div>
 

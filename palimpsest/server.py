@@ -36,6 +36,7 @@ import json
 import os
 import re
 import signal
+import socket
 import sys
 import threading
 import time
@@ -1543,9 +1544,6 @@ class Handler(BaseHTTPRequestHandler):
         frame number (the core started again), from what the last call saw."""
         newest = max(ring) if ring else None
         seen, since = Handler.ring_seen
-        if Handler.pause is not None and Handler.pause.holding():
-            Handler.ring_seen = (newest, now)  # the wrapper core paused the game: its ring stands still
-            return False
         if newest is None or newest == seen:
             return now - since >= GAME_GONE
         Handler.ring_seen = (newest, now)
@@ -1648,13 +1646,11 @@ class Handler(BaseHTTPRequestHandler):
             return KeyPress().retranslate()
         if key == keys.BAD:
             return KeyPress().mark_bad()
-        if key == keys.PAUSE and Handler.pause is not None:
-            Handler.pause.manual = not Handler.pause.manual  # the core paused or resumed the game itself
         if key == keys.RESUME and Handler.pause is not None:
             return Handler.pause.tapped()
         if key in (keys.VOICE, keys.LEFT):  # its key, or the chord with Left or Y
             return Handler.toggle_voice()
-        # RIGHT: a chord kept for later actions, only logged.
+        # PAUSE: the core paused or resumed the game itself; RIGHT: kept for later actions. Only logged.
 
     def tap(self, game, count):
         """The gamepad's tap with nothing shown: the screen translated now (`translate_now`). The
@@ -2072,6 +2068,30 @@ class KeyPress(Handler):
         pass
 
 
+class Listener(ThreadingHTTPServer):
+    """The server's port, its own: on Windows SO_REUSEADDR would let a second server bind the
+    same port, so it is asked for alone there (SO_EXCLUSIVEADDRUSE)."""
+
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def listen(host, port):
+    """The server's port, taken before anything else starts: a second server (one already runs
+    on it) stops here, at once and with a clear word, before it writes the overlay or starts its
+    threads; two servers flipping the same indicator made the core replay its events."""
+    try:
+        return Listener((host, port), Handler)
+    except OSError as e:
+        print(f"Port {port} is taken: another Palimpsest (or another program) is already running on it. "
+              f"Close it, or start this one with --port. ({e})", flush=True)
+        sys.exit(1)
+
+
 def main():
     load_env()
     p = argparse.ArgumentParser()
@@ -2211,9 +2231,12 @@ def main():
                    help="ask a dialogue box that scrolls a line at a time as a whole block each time, as before")
     p.add_argument("--pause", default="off", choices=pauses.MODES,
                    help="with --in-frame: when the wrapper core pauses the game")
+    p.add_argument("--pause-sound", default="cloud", choices=pauses.SOUNDS,
+                   help="with --in-frame: a paused game's sound, a cloud of its last second or silence")
     p.add_argument("--settings", help="settings file, data/settings.json by default")
     settings.annotate(p)
     a, saved, given, settings_file = settings.parse(p)
+    server = listen(a.host, a.port)  # first: a second server must stop before it touches the overlay
     fb = a.fallback.rsplit(":", 1) if a.fallback else None
     Handler.pipeline = Pipeline(a.font, lama=a.lama, target=a.target, translate=not a.offline,
                                 fallback=(fb[0], int(fb[1])) if fb else None, frost=a.frost,
@@ -2281,7 +2304,8 @@ def main():
         frames.remote = Handler.remote
         globals()["remote_core"] = Handler.remote
     if a.in_frame:
-        Handler.pause = pauses.Pause(Handler.overlay.path, a.pause, log=lambda line: print(line, flush=True))
+        Handler.pause = pauses.Pause(Handler.overlay.path, a.pause, log=lambda line: print(line, flush=True),
+                                     sound=a.pause_sound)
     Handler.set_speech(a.speech, a.speech_url)
     Handler.voice_fonts = a.voice_font or voicesubs.fonts_from(a.ladder, a.font)
     Handler.set_voice_subs(a.voice_subs, a.voice_url)
@@ -2302,7 +2326,6 @@ def main():
         keys.watch(Handler.overlay.path + "-keys", Handler.key_pressed)
     if Handler.log_dir:
         Handler.log_dir.mkdir(parents=True, exist_ok=True)
-    server = ThreadingHTTPServer((a.host, a.port), Handler)
     print(f"Palimpsest on http://{a.host}:{a.port}/" + (" (offline)" if a.offline else ""), flush=True)
     print(f"Settings on http://127.0.0.1:{a.port}/settings" + (f" (from {settings_file})" if saved else ""),
           flush=True)

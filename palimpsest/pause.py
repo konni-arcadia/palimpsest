@@ -3,11 +3,16 @@
 
 RetroArch's own pause stops the wrapper core too, and with it the drawing; the wrapper core
 pauses the game itself instead (core/pad.h): it stops running the real core, shows
-the last frame again with the overlay drawn on it, and fades the sound out. The player pauses
+the last frame again with the overlay drawn on it, and fades the sound out. The frozen frame
+still goes into the core's ring, so for the server a paused game is a still screen: automatic
+mode goes on, and text the game's motion kept from holding still is translated. The player pauses
 it with a chord on the gamepad, in every mode. The server pauses it too, by a small control file
 next to the overlay (the overlay's path with "-control"):
 
-    magic "PLMPCTL1", mode, pause_id, pause, taps_done, two spare uint32
+    magic "PLMPCTL1", mode, pause_id, pause, taps_done, silent, one spare uint32
+
+`silent` (the `--pause-sound` setting): 1, a paused game is silent; 0, its last second of sound
+is held as a muffled granular cloud (core/freeze.h). RetroArch's core option can silence it too.
 
 in the mode chosen on the settings page (`--pause`):
 
@@ -36,6 +41,7 @@ from pathlib import Path
 
 CONTROL = struct.Struct("<8s4I2I")
 MODES = ("off", "manual", "text", "wait")
+SOUNDS = ("cloud", "silence")  # what a paused game sounds like
 PAUSING_ROLES = ("dialogue", "caption", "text")  # windows whose new text pauses the game (`text`)
 WORK_MOST = 60.0   # seconds a translation may take before the server stops waiting for it
 
@@ -57,10 +63,11 @@ class Control:
         # A restarted server goes on from the core's numbers, never back.
         self.mode, self.pause_id, self.pause, self.taps_done = (0, old[2], 0, old[4]) if old[0] == b"PLMPCTL1" \
             else (0, 0, 0, 0)
+        self.silent = 0
         self.write()
 
     def write(self):
-        self.map[:CONTROL.size] = CONTROL.pack(b"PLMPCTL1", self.mode, self.pause_id, self.pause, self.taps_done, 0, 0)
+        self.map[:CONTROL.size] = CONTROL.pack(b"PLMPCTL1", self.mode, self.pause_id, self.pause, self.taps_done, self.silent, 0)
 
     def set(self, **fields):
         with self.lock:
@@ -92,7 +99,7 @@ class Reading:
 class Pause:
     """What the server does with the pause, in the mode set (`mode`)."""
 
-    def __init__(self, overlay_path, mode="off", log=print, poll=True):
+    def __init__(self, overlay_path, mode="off", log=print, poll=True, sound="cloud"):
         self.control = Control(overlay_path)
         self.waiting = []      # translations whose end lets a pause go (`after_work`), checked by `poll`
         self.lock = threading.Lock()
@@ -101,8 +108,8 @@ class Pause:
         self.timer = None
         self.shown_at = None   # (when the paused translation was shown, its letters)
         self.reason = None
-        self.manual = False    # the player paused the game with the chord (as far as its presses say)
         self.set_mode(mode)
+        self.set_sound(sound)
         if poll:  # a bench calls `poll` itself, on its own clock
             threading.Thread(target=self._loop, daemon=True).start()
 
@@ -111,14 +118,14 @@ class Pause:
             time.sleep(0.02)
             self.poll()
 
+    def set_sound(self, sound):
+        self.control.set(silent=int(sound == "silence"))
+
     def set_mode(self, mode):
         self.mode = mode if mode in MODES else "off"
         if self.mode not in ("text", "wait"):
             self.resume("mode")
         self.control.set(mode=MODES.index(self.mode))
-
-    def holding(self):
-        return bool(self.control.pause) or self.manual
 
     def hold(self, reason):
         """The game paused now."""

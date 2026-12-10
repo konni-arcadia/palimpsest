@@ -22,20 +22,24 @@
  * - hold: the original is shown while the button is held (the translation is not drawn);
  * - double tap: automatic mode on or off;
  * - hold plus another button (a chord): Up or X, translate again, differently; Down or B, mark the
- *   translation shown bad; L or R, pause or resume the game; Left, Right, Y and A are counted for
+ *   translation shown bad; L or R, pause or resume the game; Select, the cheat sheet (sheet.h),
+ *   its next page, closed after the last (a tap closes it too); Left, Right, Y and A are counted for
  *   later actions. D-pad and face buttons mean the same, so either thumb can press them whichever
  *   stick clicks.
  * Each is counted in the key file (keys_header.more), which the server reads.
  *
  * The pause is ours, not RetroArch's (RetroArch's stops this core too, and with it the drawing):
  * the wrapped core's retro_run is not called, the last frame is shown again with the overlay drawn
- * on it, and the audio is silent. The sound fades out over PALIMPSEST_PAUSE_FADE_MS (the game runs
- * those few frames more) and back in when the game resumes. What pauses it: the chord (in every
+ * on it, and the audio is silent. The frozen frame still goes into the ring, frame after frame, so
+ * the server goes on working on a still screen (automatic mode, the indicator). The sound fades out over PALIMPSEST_PAUSE_FADE_MS (the game runs
+ * those few frames more) and back in over PALIMPSEST_RESUME_FADE_MS when the game resumes; meanwhile the last moment of its sound
+ * is held as a cloud (freeze.h), or silence, as RetroArch's option or the server's setting says. What pauses it: the chord (in every
  * mode), and the server through a small control file next to the overlay (the overlay's path
  * with "-control"), in the mode chosen on its settings page: when new dialogue appears, until
  * the translation has been read (a tap resumes at once), or while a translation is being made
  * (here the core pauses at once on a tap that translates, and the server says when it is done).
- * A pause the server asked for lasts PALIMPSEST_PAUSE_MAX_S at most, should the server stop.
+ * A pause the server asked for lasts PALIMPSEST_PAUSE_MAX_S at most, should the server stop. Any
+ * game button pressed anew ends the chord's pause, the reading pause and the cheat sheet (pad_wake).
  */
 
 enum { PAD_B, PAD_Y, PAD_SELECT, PAD_START, PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_A, PAD_X, PAD_L, PAD_R,
@@ -60,7 +64,8 @@ struct control {
     uint32_t pause_id;   /* bumped at each pause the server asks for */
     uint32_t pause;      /* 1: the game is paused (pause_id), 0: it runs */
     uint32_t taps_done;  /* the last tap (its MORE_TAP count) whose translation is over */
-    uint32_t spare[2];
+    uint32_t silent;     /* 1: a paused game is silent, 0: its sound is held as a cloud (freeze.h) */
+    uint32_t spare;
 };
 enum { CONTROL_OFF, CONTROL_MANUAL, CONTROL_TEXT, CONTROL_WAIT };
 
@@ -81,6 +86,8 @@ static bool pad_chosen;
 static unsigned pad_shown_age = ~0u;  /* frames since the button was chosen: the indicator names it a while */
 static uint32_t pad_now, pad_last;  /* buttons down at the last read, and at the frame before */
 static uint32_t pad_kept;      /* buttons that were down when ours went down: they reach the game */
+static uint32_t pad_woke;      /* a game's button that ended a pause: hidden from the game until released */
+static uint32_t pad_wake_last; /* the buttons down at the read before, for pad_wake */
 static uint32_t pad_chord;     /* buttons pressed while ours was held, hidden until released */
 static bool pad_polled;        /* read this frame (the wrapped core polled) */
 static bool kb_down;           /* the keyboard's gesture key */
@@ -100,7 +107,9 @@ enum { P_RUN, P_FADE, P_FROZEN };
 static int p_state;
 static unsigned p_fade_left;
 static double p_fade_ms = 80.0;
+static double p_resume_ms = 400.0;  /* the game's sound back in, under the cloud going out */
 static bool p_manual;          /* paused by the chord */
+static int sheet_page;         /* the cheat sheet's page shown (sheet.h), 0 when closed; the game waits */
 static uint32_t p_resumed_id;  /* the server's pause the player resumed with a tap */
 static uint32_t p_seen_id;
 static bool p_asked;           /* the server's pause holds (not resumed by a tap) */
@@ -182,9 +191,29 @@ static const void *pad_descriptors(const void *data) {
     return list;
 }
 
+#include "freeze.h"
+
 static void pad_av(const struct retro_system_av_info *i) {
     if (i && i->timing.fps > 1) pad_fps = i->timing.fps;
     if (i && i->timing.sample_rate > 1) pad_rate = i->timing.sample_rate;
+    freeze_setup(pad_rate);
+}
+
+/* A new press of one of the game's buttons (not ours, not a chord's) ends the pause it may: the
+ * cheat sheet closes, the player's own pause (the chord) and the reading pause (--pause text)
+ * resume; the pause that waits for a translation (--pause wait) holds. The press itself is the
+ * pause's, not the game's: hidden from it until released. A button already down when the pause
+ * began does nothing. */
+static void pad_wake(uint32_t v, bool held) {
+    uint32_t pressed = v & ~pad_wake_last & ~pad_button;
+    pad_wake_last = v;
+    if (!pressed || held) return;
+    bool reading = p_asked && !p_wait_tap && control_map && control_map->mode == CONTROL_TEXT;
+    if (!sheet_page && !p_manual && !reading) return;
+    if (sheet_page) sheet_page = 0;
+    else if (p_manual) p_manual = false;
+    else { p_resumed_id = p_seen_id; count_more(MORE_RESUME); }  /* as a tap: the server learns the pace */
+    pad_woke |= pressed;
 }
 
 /* The buttons of port 0 now. */
@@ -202,13 +231,15 @@ static void pad_read(void) {
     if (held) pad_chord |= v & ~pad_button & ~pad_kept;
     pad_chord &= v;
     pad_kept &= v;
+    pad_woke &= v;
+    pad_wake(v, held);
     pad_polled = true;
 }
 
 /* What the game does not see: our button (in the Select+R3 chord, Select only while R3 is held
  * too), and the buttons pressed while it was held. */
 static uint32_t pad_hidden(void) {
-    uint32_t h = pad_chord;
+    uint32_t h = pad_chord | pad_woke;
     if (pad_button == (BIT(PAD_SELECT) | BIT(PAD_R3))) h |= BIT(PAD_R3) | ((pad_now & BIT(PAD_R3)) ? BIT(PAD_SELECT) : 0);
     else h |= pad_button;
     return h;
@@ -247,6 +278,7 @@ static void pad_start(void) {
     if ((s = getenv("PALIMPSEST_PAD_DOUBLE_MS")) && *s) pad_double_ms = atof(s);
     if ((s = getenv("PALIMPSEST_PAUSE_MAX_S")) && *s) p_max_s = atof(s);
     if ((s = getenv("PALIMPSEST_PAUSE_FADE_MS")) && *s) p_fade_ms = atof(s);
+    if ((s = getenv("PALIMPSEST_RESUME_FADE_MS")) && *s) p_resume_ms = atof(s);
     if ((s = getenv("PALIMPSEST_PAD_LOG")) && *s && !pad_log && (pad_log = fopen(s, "a"))) setvbuf(pad_log, NULL, _IOLBF, BUFSIZ);
     gesture_key = parse_key(getenv("PALIMPSEST_KEY_GESTURE"), "f12");
     if (!control_map) open_control();
@@ -262,6 +294,7 @@ static void pad_chord_fired(uint32_t pressed) {
         {BIT(PAD_UP) | BIT(PAD_X), MORE_RETRANSLATE, 1}, {BIT(PAD_DOWN) | BIT(PAD_B), MORE_BAD, 2},
         {BIT(PAD_L) | BIT(PAD_R), MORE_PAUSE, 3}, {BIT(PAD_LEFT) | BIT(PAD_Y), MORE_LEFT, 4},
         {BIT(PAD_RIGHT) | BIT(PAD_A), MORE_RIGHT, 4}};
+    if ((pressed & BIT(PAD_SELECT)) && !(pad_button & BIT(PAD_SELECT))) sheet_page++;  /* the cheat sheet, its next page */
     for (size_t i = 0; i < sizeof CHORDS / sizeof *CHORDS; i++) {
         if (!(pressed & CHORDS[i].bits)) continue;
         if (CHORDS[i].what == MORE_PAUSE) {
@@ -300,6 +333,7 @@ static void pad_gestures(double t) {
     case G_DOWN:
         if (down) break;
         if ((t - g_press) * 1000 >= pad_hold_ms) { g_state = G_IDLE; pad_note("hold", (long)((t - g_press) * 1000)); break; }
+        if (sheet_page) { sheet_page = 0; g_state = G_IDLE; break; }  /* a tap closes the cheat sheet, nothing else */
         if (p_asked && !p_manual && !p_wait_tap) {  /* read: the game goes on */
             p_resumed_id = p_seen_id;
             count_more(MORE_RESUME);
@@ -336,39 +370,62 @@ static bool pad_peek(void) {
     return g_state == G_DOWN || g_state == G_SECOND || g_state == G_CHORDED || tap_hide;
 }
 
+/* The wrapper's option in RetroArch's menu for the paused game's sound. */
+static void pad_declare_option(void) {
+    static const char *const values[] = {"cloud", "silence", NULL};
+    wrapper_option_add("palimpsest_pause_sound", "Palimpsest: sound while paused",
+                       "cloud: the game's last second held as a muffled granular cloud; silence: muted. "
+                       "The server's settings page can choose silence too; either one silences it.",
+                       "cloud", values);
+}
+
+/* Whether this pause is silent: RetroArch's option, the server's setting or
+ * PALIMPSEST_PAUSE_SOUND=silence says so; else the cloud (freeze.h). */
+static bool pad_pause_silent(void) {
+    const char *o = wrapper_option("palimpsest_pause_sound");
+    return !fz.on || (o && !strcmp(o, "silence"))
+        || (control_map && !memcmp(control_map->magic, "PLMPCTL1", 8) && control_map->silent);
+}
+
 /* The pause, once a frame, before the wrapped core would run. Returns whether it runs. */
 static bool pad_pause_step(double t) {
-    bool want = server_pause(t) || p_manual;
+    bool want = server_pause(t) || p_manual || sheet_page;
     unsigned frames = (unsigned)(p_fade_ms * pad_fps / 1000.0 + 0.5);
     if (want && p_state == P_RUN) {
         p_state = frames ? P_FADE : P_FROZEN;
         p_fade_left = frames;
         fade_step = -1.0f / (float)((frames ? frames : 1) * pad_rate / pad_fps);
+        freeze_pause(!pad_pause_silent());
         pad_note("pause", (long)p_seen_id);
     } else if (!want && p_state != P_RUN) {
         p_state = P_RUN;
-        fade_step = 1.0f / (float)((frames ? frames : 1) * pad_rate / pad_fps);
+        unsigned back = (unsigned)(p_resume_ms * pad_fps / 1000.0 + 0.5);
+        fade_step = 1.0f / (float)((back ? back : 1) * pad_rate / pad_fps);
+        freeze_pause(0);
         pad_note("resume", (long)p_seen_id);
     }
     if (p_state == P_FADE && p_fade_left-- == 0) p_state = P_FROZEN;
     return p_state != P_FROZEN;
 }
 
-/* The game's sound, faded as the pause asks. */
+/* The game's sound, faded as the pause asks, with the paused game's cloud (freeze.h) mixed in. */
 static const int16_t *pad_audio(const int16_t *data, size_t frames) {
-    if (fade_g >= 1.0f && fade_step >= 0.0f) {
+    freeze_feed(data, frames);
+    if (fade_g >= 1.0f && fade_step >= 0.0f && !freeze_sounding()) {
         if (frames) memcpy(audio_last, data + 2 * (frames - 1), sizeof audio_last);
         return data;
     }
     if (frames * 2 > audio_cap) { audio_cap = frames * 2; audio_buf = realloc(audio_buf, audio_cap * sizeof *audio_buf); }
     for (size_t i = 0; i < frames; i++) {
         float g = fade_g < 0 ? 0 : fade_g > 1 ? 1 : fade_g;
+        g = g * g * (3 - 2 * g);  /* eased both ways */
         audio_buf[2 * i] = (int16_t)(data[2 * i] * g);
         audio_buf[2 * i + 1] = (int16_t)(data[2 * i + 1] * g);
         fade_g += fade_step;
         if (fade_g >= 1.0f && fade_step > 0) { fade_g = 1.0f; fade_step = 0; }
         if (fade_g <= 0.0f && fade_step < 0) fade_g = 0.0f;
     }
+    freeze_mix(audio_buf, frames);
     if (frames) memcpy(audio_last, audio_buf + 2 * (frames - 1), sizeof audio_last);
     return audio_buf;
 }
@@ -386,21 +443,16 @@ static void pad_silence(size_t (*batch)(const int16_t *, size_t)) {
     }
     audio_last[0] = audio_last[1] = 0;
     fade_g = 0.0f;
+    freeze_mix(audio_buf, n);
     batch(audio_buf, n);
 }
 
-/* The placeholder marks (the in-game indicator draws its own later): two bars at the top left
- * while the game is paused, a small square there for a moment after a chord. */
+/* A small square at the top left for a moment after a chord (the pause shows as the indicator's
+ * ribbon, indicator.h). */
 static void pad_draw(uint8_t *buf, unsigned w, unsigned h, size_t pitch) {
     if (w < 32 || h < 16) return;
-    static const uint8_t black[3] = {0, 0, 0}, white[3] = {255, 255, 255};
+    static const uint8_t black[3] = {0, 0, 0};
     static const uint8_t COLOUR[5][3] = {{255, 255, 255}, {80, 160, 255}, {255, 64, 64}, {255, 255, 255}, {160, 160, 160}};
-    if (p_state != P_RUN)
-        for (unsigned y = 3; y < 14; y++)
-            for (unsigned x = 3; x < 12; x++) {
-                bool bar = y >= 4 && y < 13 && ((x >= 4 && x < 7) || (x >= 8 && x < 11));
-                frost_pack(pixel_format, buf + y * pitch, x, bar ? white : black);
-            }
     if (chord_flash) {
         chord_flash--;
         for (unsigned y = 4; y < 12; y++)

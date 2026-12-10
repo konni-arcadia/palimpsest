@@ -160,6 +160,8 @@ function playing() {
       <div class="ctl">${g ? `<button class="b danger" data-flush="${esc(g.file)}">Forget</button>` : ""}</div></div>
     ${row(opt("target"), "Each language has its own memory per game." + lacks(s.fonts_lack))}
     ${row(mem, mem.value ? `<span class="mono">${esc(mem.value)}</span>` : "Without it, nothing is remembered.", mem.value ? "" : undefined, undefined, !!mem.value)}
+    ${row(opt("pause"), "off or manual: only your chord (button + L or R); text: new dialogue waits until read; wait: the game waits while a translation is made. Any button of the game resumes, wait aside.")}
+    ${row(opt("pause_sound"), "The game's last second held as a soft cloud, or silence.")}
   </div>`;
 }
 

@@ -392,7 +392,9 @@ static double wall_clock(void) {
 }
 
 static void net_declare_option(void);  /* net.h */
-#define WRAPPER_EXTRA_OPTIONS net_declare_option
+static void pad_declare_option(void);  /* pad.h */
+static void extra_options(void) { net_declare_option(); pad_declare_option(); }
+#define WRAPPER_EXTRA_OPTIONS extra_options
 #include "core_options.h"
 #include "core_picker.h"
 #include "net.h"
@@ -840,6 +842,7 @@ static bool read_overlay_file(const char *path) {
 }
 
 #include "indicator.h"
+#include "sheet.h"
 
 /* Read the overlay file and copy the overlay when its version changed. */
 static void refresh_overlay(void) {
@@ -1056,6 +1059,8 @@ static void open_keys(void) {
     memcpy(keys_map->path, game_path, sizeof keys_map->path);
 }
 
+static struct key sheet_key;  /* opens the cheat sheet, its next page: the core's alone, not counted */
+
 /* RetroArch's key events: a press of one of our keys (its modifiers exactly, held keys not
  * repeated) is counted; every event goes on to the wrapped core. */
 static void key_event(bool down, unsigned code, uint32_t character, uint16_t mod) {
@@ -1067,6 +1072,10 @@ static void key_event(bool down, unsigned code, uint32_t character, uint16_t mod
         if (k->held || mods != k->mod) continue;
         k->held = true;
         if (keys_map) __atomic_add_fetch(i == KEY_VOICE ? &keys_map->voice : &keys_map->presses[i], 1, __ATOMIC_RELEASE);
+    }
+    if (sheet_key.code && code == sheet_key.code) {
+        if (!down) sheet_key.held = false;
+        else if (!sheet_key.held && mods == sheet_key.mod) { sheet_key.held = true; sheet_page++; }
     }
     pad_key(down, code, mods);
     if (core_key) core_key(down, code, character, mod);
@@ -1085,6 +1094,7 @@ static void listen_keys(const struct retro_game_info *g) {
     keys[KEY_AUTO] = parse_key(getenv("PALIMPSEST_KEY_AUTO"), "none");  /* F12 is the gesture key now */
     keys[KEY_TRANSLATE] = parse_key(getenv("PALIMPSEST_KEY_TRANSLATE"), "shift+f12");
     keys[KEY_VOICE] = parse_key(getenv("PALIMPSEST_KEY_VOICE"), "shift+f10");
+    sheet_key = parse_key(getenv("PALIMPSEST_KEY_SHEET"), "shift+f11");  /* the cheat sheet (sheet.h) */
     if (!keys_map) open_keys();
     else {
         memcpy(keys_map->game, game_name, sizeof keys_map->game);
@@ -1595,9 +1605,11 @@ static void video(const void *data, unsigned w, unsigned h, size_t pitch) {
     if (p) { t1 = now(); p->guard += (float)((t1 - t0) * 1e6); t0 = t1; }
     memcpy(frame, raw, frame_size);
     draw(frame, last_w, last_h, last_pitch);
+    ind.paused = p_state != P_RUN;  /* the pause's ribbon (pad.h) */
     indicator_draw(frame, last_w, last_h, last_pitch);
     if (p) { t1 = now(); p->draw += (float)((t1 - t0) * 1e6); t0 = t1; }
-    pad_draw(frame, last_w, last_h, last_pitch);  /* the pause's and chords' placeholder marks */
+    pad_draw(frame, last_w, last_h, last_pitch);  /* a chord's mark */
+    sheet_draw(frame, last_w, last_h, last_pitch);  /* the cheat sheet, over all */
     frontend_video(frame, last_w, last_h, last_pitch);
     if (p) p->fe_video += (float)((now() - t0) * 1e6);
 }
@@ -1679,11 +1691,13 @@ void retro_set_controller_port_device(unsigned port, unsigned dev) {
     if (core) p_retro_set_controller_port_device(port, dev);
 }
 void retro_reset(void) { p_retro_reset(); }
-/* A frame while our pause holds: the buttons read (no one else polls), the last frame shown again
- * with the overlay drawn on it, a frame's worth of silence. */
+/* A frame while our pause holds: the buttons read (no one else polls), the last frame kept again
+ * in the ring (the server sees a still screen, and automatic mode goes on looking at it), shown
+ * again with the overlay drawn on it, a frame's worth of silence. */
 static void paused_frame(void) {
     if (fe_input_poll) fe_input_poll();
     pad_read();
+    if (raw) keep_frame(raw, last_w, last_h, last_pitch);
     video(NULL, last_w, last_h, last_pitch);
     pad_silence(fe_audio_batch);
 }

@@ -158,7 +158,10 @@ static void ind_seal(int kind, unsigned age) {
         }
 }
 
-/* --- the error words: a 5 by 7 font, a row above for accents ------------------------------- */
+/* --- the error words (and the cheat sheet's, sheet.h): a 5 by 7 font, two rows above for
+ * accents, one below for a cedilla; capitals only ---------------------------------------------- */
+
+enum { ACC_NONE, ACC_ACUTE, ACC_UMLAUT, ACC_GRAVE, ACC_CIRCUMFLEX, ACC_TILDE, ACC_CEDILLA };
 
 static const char *const *ind_glyph(const char **s, int *accent) {
     static const char *const G[32][7] = {
@@ -179,18 +182,39 @@ static const char *const *ind_glyph(const char **s, int *accent) {
         {"..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."}, {".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"},
         {"####.", "....#", "....#", ".###.", "....#", "....#", "####."}, {".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."},
     };
+    static const char *const MORE[][7] = {  /* 0, 4 to 9, then / . , : ( ) ' */
+        {".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."}, {"...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."},
+        {"#####", "#....", "####.", "....#", "....#", "#...#", ".###."}, {".###.", "#....", "#....", "####.", "#...#", "#...#", ".###."},
+        {"#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."}, {".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."},
+        {".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."}, {"....#", "...#.", "...#.", "..#..", ".#...", ".#...", "#...."},
+        {".....", ".....", ".....", ".....", ".....", ".##..", ".##.."}, {".....", ".....", ".....", ".....", ".##..", "..#..", ".#..."},
+        {".....", ".##..", ".##..", ".....", ".##..", ".##..", "....."}, {"...#.", "..#..", ".#...", ".#...", ".#...", "..#..", "...#."},
+        {".#...", "..#..", "...#.", "...#.", "...#.", "..#..", ".#..."}, {"..#..", "..#..", ".#...", ".....", ".....", ".....", "....."},
+    };
+    static const char PUNCT[] = "/.,:()'";
     unsigned char c = (unsigned char)**s;
-    *accent = 0;
+    *accent = ACC_NONE;
     (*s)++;
-    if (c == 0xC3) {  /* É, Ü in UTF-8 */
+    if (c == 0xC3) {  /* the capitals with accents of Latin-1, in UTF-8 */
         unsigned char d = (unsigned char)**s;
         (*s)++;
-        if (d == 0x89) { *accent = 1; return G['E' - 'A']; }
-        if (d == 0x9C) { *accent = 2; return G['U' - 'A']; }
+        static const struct { unsigned char code; char base; int accent; } ACCENTED[] = {
+            {0x80, 'A', ACC_GRAVE}, {0x81, 'A', ACC_ACUTE}, {0x82, 'A', ACC_CIRCUMFLEX}, {0x83, 'A', ACC_TILDE},
+            {0x84, 'A', ACC_UMLAUT}, {0x87, 'C', ACC_CEDILLA}, {0x88, 'E', ACC_GRAVE}, {0x89, 'E', ACC_ACUTE},
+            {0x8A, 'E', ACC_CIRCUMFLEX}, {0x8B, 'E', ACC_UMLAUT}, {0x8C, 'I', ACC_GRAVE}, {0x8D, 'I', ACC_ACUTE},
+            {0x8E, 'I', ACC_CIRCUMFLEX}, {0x8F, 'I', ACC_UMLAUT}, {0x91, 'N', ACC_TILDE}, {0x92, 'O', ACC_GRAVE},
+            {0x93, 'O', ACC_ACUTE}, {0x94, 'O', ACC_CIRCUMFLEX}, {0x95, 'O', ACC_TILDE}, {0x96, 'O', ACC_UMLAUT},
+            {0x99, 'U', ACC_GRAVE}, {0x9A, 'U', ACC_ACUTE}, {0x9B, 'U', ACC_CIRCUMFLEX}, {0x9C, 'U', ACC_UMLAUT}};
+        for (size_t i = 0; i < sizeof ACCENTED / sizeof *ACCENTED; i++)
+            if (ACCENTED[i].code == d) { *accent = ACCENTED[i].accent; return G[ACCENTED[i].base - 'A']; }
         return G[26];
     }
     if (c >= 'A' && c <= 'Z') return G[c - 'A'];
     if (c >= '1' && c <= '3') return G[28 + c - '1'];
+    if (c == '0') return MORE[0];
+    if (c >= '4' && c <= '9') return MORE[1 + c - '4'];
+    const char *p = c ? strchr(PUNCT, c) : NULL;
+    if (p) return MORE[7 + (p - PUNCT)];
     return G[c == '-' ? 27 : c == '+' ? 31 : 26];
 }
 
@@ -214,6 +238,19 @@ static const char *ind_word(void) {
     return IND_WORDS[lang][ind.event == IND_ERR_VOICE ? 5 : ind.event - IND_ERR_KEY];
 }
 
+/* A letter's accent, its glyph's top row at `top`. */
+static void ind_accent(int gx, int top, int accent, const uint8_t rgb[3]) {
+    switch (accent) {
+    case ACC_ACUTE: ind_put(gx + 2, top - 1, rgb); ind_put(gx + 3, top - 2, rgb); break;
+    case ACC_GRAVE: ind_put(gx + 2, top - 1, rgb); ind_put(gx + 1, top - 2, rgb); break;
+    case ACC_UMLAUT: ind_put(gx + 1, top - 1, rgb); ind_put(gx + 3, top - 1, rgb); break;
+    case ACC_CIRCUMFLEX: ind_put(gx + 1, top - 1, rgb); ind_put(gx + 2, top - 2, rgb); ind_put(gx + 3, top - 1, rgb); break;
+    case ACC_TILDE: ind_put(gx + 1, top - 1, rgb); ind_put(gx + 2, top - 2, rgb); ind_put(gx + 3, top - 1, rgb);
+                    ind_put(gx + 4, top - 2, rgb); break;
+    case ACC_CEDILLA: ind_put(gx + 2, top + 7, rgb); break;
+    }
+}
+
 /* The word in white on a dark box, 10 pixels high, from x (relative to the icon). */
 static void ind_message(const char *s, int x0) {
     int n = ind_letters(s);
@@ -226,8 +263,7 @@ static void ind_message(const char *s, int x0) {
         for (int y = 0; y < 7; y++)
             for (int x = 0; x < 5; x++)
                 if (g[y][x] == '#') ind_put(gx + x, 3 + y, IND_PAL['q']);
-        if (accent == 1) { ind_put(gx + 2, 2, IND_PAL['q']); ind_put(gx + 3, 1, IND_PAL['q']); }
-        if (accent == 2) { ind_put(gx + 1, 2, IND_PAL['q']); ind_put(gx + 3, 2, IND_PAL['q']); }
+        ind_accent(gx, 3, accent, IND_PAL['q']);
     }
 }
 
